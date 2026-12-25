@@ -4,7 +4,7 @@ Eight browser games in plain HTML, CSS and JavaScript. No build step.
 
 - Highway rush, a 3D car game with coins and a garage
 - Container yard TDM, a 3D third-person team deathmatch: 4 v 4, up to 4 players online with room codes, bots fill the rest
-- Head ball, 3D football against the computer or 2 players on one device
+- Head ball, 3D football against the computer 2 players on one device, or up to 4 players online with a room code
 - Snake
 - 2048 (with undo)
 - Memory match (12, 16 or 20 cards)
@@ -15,7 +15,7 @@ Best scores, coins, cars, match stats, settings and unfinished 2048, Memory and 
 
 ## How online play works
 
-The player who creates a room hosts the match in their own browser. Others connect to that browser with WebRTC. [PeerJS](https://peerjs.com) (MIT, in `js/vendor`) introduces players through its free public server, so there is no backend to run. If the host closes the page, the match ends. Some mobile networks block direct connections; try Wi-Fi if joining fails.
+The player who creates a room hosts the match in their own browser. Others connect to that browser with WebRTC. [PeerJS](https://peerjs.com) (MIT, in `js/vendor`) introduces players through its free public server, so there is no backend to run. If the host closes the page, the match ends. `js/room.js` holds the rooms for Head ball. Some mobile networks block direct connections; try Wi-Fi if joining fails.
 
 The rules are in `js/tdm-sim.js`, the 3D drawing in `js/tdm-view.js` ([three.js](https://threejs.org), MIT, in `js/vendor`) and the room, screen and controls in `js/tdm.js`. The yard and weapons are made in code. `js/arena.js` turns the 3D games to landscape on an upright phone.
 
