@@ -80,7 +80,7 @@ const TDM = (() => {
   }
   const FREE = open.flatMap((o, c) => o ? [c] : []);
 
-  /* ---- match: people = [{ id, team, gun, bot }] ---- */
+  /* ---- match: people = [{ id, team, gun, who, bot }] ---- */
   function create(people, level = 'Normal', goal = GOAL) {
     const rand = Math.random, skill = LEVELS[level] || LEVELS.Normal, g = { time: 0, left: LENGTH, score: [0, 0], over: false, win: -1, nades: [], events: [], players: [] };
     let ev = 0; const hist = [], emit = (...e) => g.events.push([++ev, ...e].concat()) && (g.events[g.events.length - 1].at = g.time);
@@ -93,7 +93,7 @@ const TDM = (() => {
       p.in.yaw = p.yaw; p.in.pitch = 0; p.ai = { path: [], think: rand(), see: 0, foe: null, miss: 0, missP: 0, strafe: 1, burst: 0, nade: 4 + rand() * 8 };
     };
     const neat = n => Math.max(0, Math.min(3, Math.floor(n) || 0));
-    for (const q of people) { const p = { id: q.id, team: q.team ? 1 : 0, bot: !!q.bot, want: q.bot ? [0, 0, 1, 2, 3][Math.floor(rand() * 5)] : neat(q.gun), kills: 0, deaths: 0, alive: false, j: 0, lr: 0, ln: 0, in: { x: 0, y: 0, yaw: 0, pitch: 0, f: 0, ads: 0, c: 0, j: 0, r: 0, n: 0, s: 0 } }; g.players.push(p); }
+    for (const [n, q] of people.entries()) { const p = { id: q.id, who: q.bot ? (n * 3 + 1) % 4 : neat(q.who), team: q.team ? 1 : 0, bot: !!q.bot, want: q.bot ? [0, 0, 1, 2, 3][Math.floor(rand() * 5)] : neat(q.gun), kills: 0, deaths: 0, alive: false, j: 0, lr: 0, ln: 0, in: { x: 0, y: 0, yaw: 0, pitch: 0, f: 0, ads: 0, c: 0, j: 0, r: 0, n: 0, s: 0 } }; g.players.push(p); }
     g.players.forEach(spawn);
     const gunOf = p => p.slot ? 4 : p.main;
     const kill = (v, by, gun, head) => {
@@ -187,7 +187,7 @@ const TDM = (() => {
     const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000;
     g.snapshot = () => ({
       t: 's', T: r3(g.time), left: Math.ceil(g.left), sc: g.score, over: g.over ? 1 : 0, win: g.win,
-      p: g.players.map(p => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), Math.max(0, Math.ceil(p.hp)), gunOf(p), p.mag[p.slot], (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (p.ads ? 4 : 0) | (p.shield > 0 ? 8 : 0) | (p.ground ? 16 : 0) | (p.load > 0 ? 32 : 0), p.kills, p.deaths, r2(Math.max(0, p.wait)), p.nades, p.life]),
+      p: g.players.map(p => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), Math.max(0, Math.ceil(p.hp)), gunOf(p), p.mag[p.slot], (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (p.ads ? 4 : 0) | (p.shield > 0 ? 8 : 0) | (p.ground ? 16 : 0) | (p.load > 0 ? 32 : 0), p.kills, p.deaths, r2(Math.max(0, p.wait)), p.nades, p.life, p.who]),
       n: g.nades.map(n => [n.id, r2(n.x), r2(n.y), r2(n.z)]), e: g.events
     });
     return g;

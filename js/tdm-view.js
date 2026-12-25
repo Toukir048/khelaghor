@@ -101,61 +101,49 @@ function createTDMView() {
   const MUZZLE = [-.74, -.42, -.67, -.88, -.18], FORE = [[-.02, 0, -.32], [-.01, -.06, -.16], [0, -.02, -.3], [0, -.03, -.24], [-.01, -.04, .02]];
 
   /* ---- soldiers ---- */
-  const cap = (r, l, c, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => piece(new T.CapsuleGeometry(r, l, 5, 12), c, x, y, z, rx, ry, rz, sx, sy, sz), ball = (r, c, x, y, z, sx = 1, sy = 1, sz = 1) => piece(new T.SphereGeometry(r, 18, 14), c, x, y, z, 0, 0, 0, sx, sy, sz);
-  const SKIN = ['#c48a62', '#8d5a3b', '#e0ac82', '#6f452d'], UL = .28, FL = .27, TH = .45, SH = .47;
-  const outfit = (team, skin) => {
-    const [shirt, vest, strap, pant] = team ? ['#b5622c', '#5b4632', '#e08a3c', '#6d6250'] : ['#365f8f', '#2f3c4c', '#5da0e0', '#4b5561'], boot = '#2b2420', glove = '#25272b';
-    return {
-      torso: merge([cap(.135, .14, shirt, 0, .13, 0, 0, 0, 0, 1.12, 1, .84), cap(.16, .16, shirt, 0, .36, 0, 0, 0, 0, 1.16, 1, .8), ball(.082, shirt, -.2, .47, 0), ball(.082, shirt, .2, .47, 0), cap(.055, .05, skin, 0, .55, 0),
-        B(0, .34, -.115, .29, .33, .07, vest), B(0, .34, .12, .29, .34, .06, vest), B(-.17, .28, 0, .05, .2, .2, vest), B(.17, .28, 0, .05, .2, .2, vest), B(-.1, .5, 0, .055, .04, .26, vest), B(.1, .5, 0, .055, .04, .26, vest),
-        B(-.09, .24, -.165, .07, .12, .045, strap), B(0, .24, -.165, .07, .12, .045, vest), B(.09, .24, -.165, .07, .12, .045, vest), B(.08, .43, -.155, .09, .045, .012, strap), B(0, .35, .2, .27, .34, .13, vest), B(0, .26, .28, .2, .15, .05, vest), B(0, .53, .2, .24, .07, .09, strap), piece(tube(.007, .22), glove, -.13, .56, .16, Math.PI / 2)]),
-      head: merge([ball(.098, skin, 0, .09, 0, .92, 1.12, 1), B(0, .02, -.055, .1, .07, .07, skin), ball(.018, skin, 0, .08, -.1, 1, 1.4, 1), ball(.125, vest, 0, .135, .008, .98, .92, 1.1), B(0, .15, -.115, .2, .02, .06, vest), B(-.11, .07, .01, .025, .09, .07, glove), B(.11, .07, .01, .025, .09, .07, glove), B(0, .105, -.1, .15, .045, .03, '#15181d'), B(0, .107, -.116, .13, .03, .008, team ? '#c47a30' : '#4a86b8'), B(0, .2, 0, .05, .02, .28, strap), B(0, .035, -.095, .11, .045, .035, team ? '#4b3a2a' : '#28323e')]),
-      hips: merge([cap(.12, .1, pant, 0, 0, 0, 0, 0, Math.PI / 2, 1, 1, .95), B(0, .085, 0, .31, .05, .24, glove), B(.19, -.05, 0, .05, .16, .1, vest), B(-.17, .05, -.06, .06, .09, .1, vest)]),
-      upper: merge([cap(.062, UL - .06, shirt, 0, 0, 0), B(.0, .05, 0, .135, .05, .135, strap)]), fore: merge([cap(.047, FL - .06, shirt, 0, .02, 0), cap(.04, .05, glove, 0, -.12, 0), ball(.05, glove, 0, -.165, 0, .85, 1.15, .8)]),
-      thigh: merge([cap(.088, TH - .1, pant, 0, 0, 0), B(0, -.02, 0, .19, .035, .19, glove)]), shin: merge([cap(.064, SH - .12, pant, 0, .03, 0), ball(.072, vest, 0, .2, -.02, 1, 1.15, 1), cap(.066, .12, boot, 0, -.13, 0)]), foot: merge([B(0, -.02, -.05, .1, .08, .26, boot), ball(.055, boot, 0, .005, -.15, 1, .8, 1.1), B(0, -.065, -.05, .11, .025, .28, '#171311')])
-    };
-  };
-  const looks = new Map(), look = (t, s) => { const k = t * 4 + s; if (!looks.has(k)) looks.set(k, outfit(t, SKIN[s])); return looks.get(k); };
-  const UP = V(0, 1, 0), tmp = V(0, 0, 0), dirv = V(0, 0, 0);
-  const bone = (m, a, b) => { m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, dirv.copy(a).sub(b).normalize()); };
-  const joint = (a, b, l1, l2, pole) => { const d = b.clone().sub(a); let l = d.length(); const m = (l1 + l2) * .999; if (l > m) { d.multiplyScalar(m / l); b.copy(a).add(d); l = m; } d.normalize(); const c = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - c * c)); tmp.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(); return a.clone().addScaledVector(d, c).addScaledVector(tmp, h); };
+  const UP = V(0, 1, 0), dirv = V(0, 0, 0), TINT2 = ['#9dbcf0', '#f0b684'];
   const blob = texture(64, 64, x => { const g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
   const flashMap = texture(128, 128, x => { x.translate(64, 64); const g = x.createRadialGradient(0, 0, 2, 0, 0, 60); g.addColorStop(0, '#fff'); g.addColorStop(.25, 'rgba(255,220,120,.95)'); g.addColorStop(1, 'rgba(255,120,20,0)'); x.fillStyle = g; x.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = i % 2 ? 20 : 60; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); });
   const men = new Map();
   const tag = (name, team) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = '700 34px "Baloo Da 2",sans-serif'; x.textAlign = 'center'; x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(name, 128, 38); x.fillStyle = team ? '#ffb266' : '#8cc6ff'; x.fillText(name, 128, 38); x.beginPath(); x.moveTo(118, 50); x.lineTo(138, 50); x.lineTo(128, 62); x.fill(); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(.2, .05, 1); s.material.sizeAttenuation = false; s.renderOrder = 5; return s; };
-  const soldier = (id, team) => {
-    const o = look(team, id % 4), root = new T.Group(), m = {}; for (const k of ['torso', 'head', 'hips']) m[k] = new T.Mesh(o[k], paint);
-    for (const s of ['L', 'R']) for (const k of ['upper', 'fore', 'thigh', 'shin', 'foot']) m[k + s] = new T.Mesh(o[k], paint);
-    m.gun = new T.Mesh(GUN[0], metal); m.flash = new T.Sprite(new T.SpriteMaterial({ map: flashMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); m.flash.visible = false;
-    root.add(...Object.values(m)); const shade = new T.Mesh(new T.PlaneGeometry(1.15, 1.15), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false })); shade.rotation.x = -Math.PI / 2; scene.add(root, shade);
-    return { root, m, shade, team, phase: rnd() * 6, low: 0, fall: 0, flash: 0, kick: 0, lx: 0, lz: 0, vx: 0, vz: 0, muzzle: V(0, 0, 0), tag: null, name: '' };
+  const soldier = (id, team, who) => {
+    const root = new T.Group(), fig = People.make(People.CAST.soldiers[who].id, TINT2[team]), m = { gun: new T.Mesh(GUN[0], metal), flash: new T.Sprite(new T.SpriteMaterial({ map: flashMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })) }; m.flash.visible = false;
+    root.add(fig.root, m.gun, m.flash); fig.curl('R', .95, .5); fig.curl('L', .8, .35); const shade = new T.Mesh(new T.PlaneGeometry(1.15, 1.15), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false })); shade.rotation.x = -Math.PI / 2; scene.add(root, shade);
+    return { root, fig, m, shade, team, who, phase: rnd(), low: 0, fall: 0, flash: 0, kick: 0, load: 0, go: 0, turn: 0, air: 0, lx: 0, lz: 0, vx: 0, vz: 0, side: rnd() < .5 ? -1 : 1, muzzle: V(0, 0, 0), tag: null, name: '' };
   };
-  // s: { id, team, x, y, z, yaw, pitch, gun, alive, crouch, ads, ground, loading, shield, name, friend, hide }
+  const E = new T.Euler(), dq = (x, y, z) => new T.Quaternion().setFromEuler(E.set(x, y, z, 'YXZ')), ONE = new T.Quaternion();
+  // s: { id, team, who, x, y, z, yaw, pitch, gun, alive, crouch, ads, ground, loading, name, friend, hide }
   const pose = (s, dt) => {
-    let q = men.get(s.id); if (q && q.team !== s.team) { drop(q); q = null; } if (!q) { q = soldier(s.id, s.team); q.lx = s.x; q.lz = s.z; men.set(s.id, q); } q.seen = true;
-    const { m, root } = q, dx = s.x - q.lx, dz = s.z - q.lz, jump = Math.hypot(dx, dz) > 2; q.lx = s.x; q.lz = s.z;
-    if (dt > 0 && !jump) { const k = Math.min(1, dt * 10); q.vx += (dx / dt - q.vx) * k; q.vz += (dz / dt - q.vz) * k; } else if (jump) { q.vx = q.vz = 0; }
+    let q = men.get(s.id); if (q && (q.team !== s.team || q.who !== s.who)) { drop(q); q = null; } if (!q) { q = soldier(s.id, s.team, s.who); q.lx = s.x; q.lz = s.z; men.set(s.id, q); } q.seen = true;
+    const { m, root, fig } = q, B = fig.B, dx = s.x - q.lx, dz = s.z - q.lz, jump = Math.hypot(dx, dz) > 2, ease = (k, to, v) => q[k] += (to - q[k]) * Math.min(1, dt * v); q.lx = s.x; q.lz = s.z;
+    if (dt > 0 && !jump) { const k = Math.min(1, dt * 10); q.vx += (dx / dt - q.vx) * k; q.vz += (dz / dt - q.vz) * k; } else if (jump) q.vx = q.vz = 0;
     q.fall = s.alive ? 0 : Math.min(3.4, q.fall + dt); root.visible = !s.hide && q.fall < 3.2; q.shade.visible = root.visible && s.ground; q.shade.position.set(s.x, s.y + .012, s.z);
     if (s.friend && s.name !== q.name) { if (q.tag) scene.remove(q.tag); q.tag = tag(s.name, s.team); q.name = s.name; scene.add(q.tag); } if (q.tag) { q.tag.visible = !!s.friend && s.alive; q.tag.position.set(s.x, s.y + (s.crouch ? 1.6 : 2.12), s.z); }
     if (!root.visible) return;
-    q.low += ((s.crouch ? 1 : 0) - q.low) * Math.min(1, dt * 12); const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), lx = cy * q.vx - sy * q.vz, lz = sy * q.vx + cy * q.vz, sp = Math.hypot(lx, lz), ux = sp > .1 ? lx / sp : 0, uz = sp > .1 ? lz / sp : 0;
-    q.phase += dt * (3.4 + sp * 1.75) * (sp > .25 ? 1 : 0); const go = Math.min(1, sp / 3), stride = Math.min(.4, sp * .085), bob = Math.abs(Math.sin(q.phase)) * .035 * go, hip = .93 - q.low * .37 - go * .03 + bob;
-    root.position.set(s.x, s.y, s.z); root.rotation.set(0, s.yaw, 0); const down = Math.min(1, q.fall / .55); if (down) { root.rotation.order = 'YXZ'; root.rotation.x = down * down * 1.5; root.position.y += down * .12; }
-    m.hips.position.set(0, hip, 0); m.hips.rotation.set(0, Math.sin(q.phase) * .12 * go - .18, 0);
-    const lean = -.1 - q.low * .34 - go * .1 + s.pitch * .32; m.torso.position.set(0, hip + .06, 0); m.torso.rotation.set(lean, -.22, 0); m.torso.updateMatrix();
-    const nk = V(0, .59, 0).applyMatrix4(m.torso.matrix); m.head.position.copy(nk); m.head.rotation.set(s.pitch * .75 - .03, 0, s.ads ? -.1 : 0);
-    q.kick = Math.max(0, q.kick - dt * 9); const load = s.loading ? 1 : 0; q.load = (q.load || 0) + (load - (q.load || 0)) * Math.min(1, dt * 9);
-    const pivot = V(.1, .43, -.02).applyMatrix4(m.torso.matrix), aim = new T.Euler(s.pitch - q.load * .5, q.load * .5, q.load * .35), off = V(.015, s.ads ? .075 : .005, s.gun === 4 ? -.42 : -.26 + q.kick * .05).applyEuler(aim);
-    if (m.gun.geometry !== GUN[s.gun]) m.gun.geometry = GUN[s.gun]; m.gun.position.copy(pivot).add(off); m.gun.rotation.copy(aim); m.gun.updateMatrix();
-    const hr = V(0, -.07, .07).applyMatrix4(m.gun.matrix), f = FORE[s.gun], hl = V(f[0], f[1] - .03 - q.load * .12 * (1 + Math.sin(q.phase += load * dt * 6)), f[2] + q.load * .14).applyMatrix4(m.gun.matrix);
-    for (const [k, x, hand, pole] of [['R', .205, hr, V(.35, -1, .1)], ['L', -.205, hl, V(-.5, -1, -.1)]]) { const a = V(x, .47, 0).applyMatrix4(m.torso.matrix), e = joint(a, hand, UL, FL, pole); bone(m['upper' + k], a, e); bone(m['fore' + k], e, hand); }
-    for (const [k, x, o] of [['R', .1, 0], ['L', -.1, Math.PI]]) {
-      const p = q.phase + o, a = V(x, hip - .04, 0), sn = Math.sin(p) * stride, still = 1 - go, t = V(x * (1 + .25 * still) + ux * sn, .09 + Math.max(0, Math.cos(p)) * .17 * go, uz * sn + (k === 'L' ? -.14 : .12) * (still + q.low * .7)); if (!s.ground && s.alive) { t.y += k === 'L' ? .34 : .16; t.z += k === 'L' ? -.1 : .16; }
-      const kn = joint(a, t, TH, SH, V(x * 1.5, .1, -1)); bone(m['thigh' + k], a, kn); bone(m['shin' + k], kn, t); m['foot' + k].position.copy(t); m['foot' + k].rotation.set(-Math.max(0, -Math.sin(p) * uz) * .5 * go, k === 'R' ? -.15 : .12, 0);
+    ease('low', s.crouch ? 1 : 0, 11); ease('load', s.loading ? 1 : 0, 9); ease('air', s.ground || !s.alive ? 0 : 1, 12); q.kick = Math.max(0, q.kick - dt * 9);
+    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), lx = cy * q.vx - sy * q.vz, lz = sy * q.vx + cy * q.vz, sp = Math.hypot(lx, lz); ease('go', s.alive ? Math.min(1, sp / 2) : 0, 10);
+    let to = sp > .4 ? Math.atan2(-lx, -lz) : 0, back = false; if (Math.abs(to) > 1.75) { back = true; to -= Math.sign(to) * Math.PI; } ease('turn', Math.max(-1.05, Math.min(1.05, to)), 9);   // hips follow the feet
+    const run = Math.max(0, Math.min(1, (sp - 1.9) / 2)), stride = 1.5 + run * .9; q.phase += dt * sp / stride * (back ? -1 : 1);
+    fig.sample('idle', performance.now() / 2733 + q.phase * .0001); if (q.go > .01) { fig.sample('walk', q.phase, q.go); if (run > .01) fig.sample('run', q.phase, run * q.go); }
+    const hip = B[''], drop1 = q.low * .4 + .035, turn = dq(0, q.turn, 0); hip.lq.premultiply(hip.parent.q).premultiply(turn).premultiply(hip.parent.q.clone().invert()); fig.all();
+    const feet = {}; for (const k of ['L', 'R']) feet[k] = { p: B[k + ' Foot'].p.clone(), q: B[k + ' Foot'].q.clone() };
+    hip.p.y -= drop1 - q.air * .05; const pel = B.Pelvis; fig.fk(pel); const still = 1 - q.go, wob = B.Pelvis.q.clone().multiply(B.Pelvis.rq.clone().invert());
+    root.position.set(s.x, s.y, s.z); root.rotation.set(0, s.yaw, 0, 'YXZ'); const f = q.fall ? Math.min(1, q.fall / .62) : 0, down = f * f * (3 - 2 * f); if (down) { root.rotation.x = down * 1.5; root.rotation.z = down * .25 * q.side; root.position.y += down * .13; }
+    const lean = -.12 - q.low * .3 - q.go * run * .12 + s.pitch * .5 + down * .5, chest = dq(lean, -.42 + q.load * .1, s.ads ? -.03 : 0), head = dq(s.pitch * .85 - .05 + down * .4, s.ads ? -.04 : 0, s.ads ? -.16 : -.03);
+    ['Spine', 'Spine1', 'Spine2'].forEach((n, i) => fig.setD(B[n], wob.clone().slerp(chest, (i + 1) / 3))); fig.setD(B.Neck, chest.clone().slerp(head, .55)); fig.setD(B.Head, head);
+    for (const k of ['L', 'R']) { fig.setD(B[k + ' Clavicle'], chest.clone().multiply(dq(0, k === 'L' ? -.16 : .05, k === 'R' ? .06 : -.02))); fig.fk(B[k + ' UpperArm']); }
+    const sh = B['R UpperArm'].p, aim = dq(s.pitch - q.load * .45 + q.kick * .02 + down * .9, q.load * .35, q.load * .3), pistol = s.gun === 4, off = V(pistol ? -.13 : -.055, s.ads ? .085 : .045, pistol ? -.46 : -.285 + q.kick * .045).applyQuaternion(aim);
+    if (m.gun.geometry !== GUN[s.gun]) m.gun.geometry = GUN[s.gun]; m.gun.position.copy(sh).add(off); m.gun.quaternion.copy(aim); m.gun.updateMatrix();
+    const inGun = (x, y, z) => V(x, y, z).applyMatrix4(m.gun.matrix), way = (x, y, z) => V(x, y, z).normalize().applyQuaternion(aim), g = FORE[s.gun], bob = q.load * Math.sin(performance.now() / 110) * .05;
+    const rf = way(-.22, .28, -.93), rt = way(-.1, .95, .3), lf = pistol ? way(.5, .3, -.8) : way(.62, .45, -.64), lt = pistol ? way(0, .9, .3) : way(-.55, .35, -.75);
+    fig.reach(fig.seg.arm.R, inGun(.012, -.075, .075).addScaledVector(rf, -.085), V(.42, -1, .2)); fig.hand('R', rf, rt); fig.reach(fig.seg.arm.L, inGun(g[0] - .012, g[1] - .035 - q.load * .1 + bob, g[2] + q.load * .13).addScaledVector(lf, -.085), V(-.55, -1, -.05)); fig.hand('L', lf, lt);
+    for (const k of ['L', 'R']) {
+      const sd = k === 'L' ? -1 : 1, rest = V(sd * (.13 + q.low * .03), feet[k].p.y, k === 'L' ? -.17 - q.low * .16 : .13 + q.low * .22), p = feet[k].p.clone().lerp(rest, still); if (q.low > .3 && k === 'R') p.y += .05 * q.low * still; p.y += q.air * (k === 'L' ? .3 : .12); p.z += q.air * (k === 'L' ? -.12 : .2);
+      fig.fk(B[k + ' Thigh']); fig.reach(fig.seg.leg[k], p, V(sd * (.18 + q.low * .22), .15, -1).applyQuaternion(turn)); const flat = dq(q.low * (k === 'R' ? .75 : 0) * still, sd * -.18, 0).multiply(B[k + ' Foot'].rq); fig.setQ(B[k + ' Foot'], feet[k].q.slerp(flat, still)); fig.fk(B[k + ' Toe0']);
     }
-    q.muzzle.set(0, .035, MUZZLE[s.gun]).applyMatrix4(m.gun.matrix); q.flash -= dt; m.flash.visible = q.flash > 0; if (m.flash.visible) m.flash.position.copy(q.muzzle); root.updateMatrixWorld(); q.muzzle.applyMatrix4(root.matrixWorld);
+    fig.write(); q.muzzle.set(0, .035, MUZZLE[s.gun]).applyMatrix4(m.gun.matrix); q.flash -= dt; m.flash.visible = q.flash > 0; if (m.flash.visible) m.flash.position.copy(q.muzzle); root.updateMatrixWorld(); q.muzzle.applyMatrix4(root.matrixWorld);
   };
-  const drop = q => { scene.remove(q.root, q.shade); if (q.tag) scene.remove(q.tag); };
+  const drop = q => { q.fig.dispose(); scene.remove(q.root, q.shade); if (q.tag) scene.remove(q.tag); };
 
   /* ---- effects ---- */
   const live = [], add = new T.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), beam = new T.CylinderGeometry(.012, .012, 1, 5, 1, true).rotateX(Math.PI / 2);

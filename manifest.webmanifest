@@ -1,0 +1,16 @@
+{
+ "name": "Khelaghor arcade",
+ "short_name": "Khelaghor",
+ "start_url": "./",
+ "display": "fullscreen",
+ "orientation": "any",
+ "background_color": "#ffc233",
+ "theme_color": "#e2352b",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -82,6 +82,22 @@
   addEventListener('blur', () => play?.pause?.());
   document.addEventListener('visibilitychange', () => { if (document.hidden) play?.pause?.(); });
 
+  /* ---- full screen for any game ---- */
+  const cab = document.querySelector('.cabinet'), bezel = document.querySelector('.bezel');
+  const fit = () => {                                     // the game board as large as the window allows
+    bezel.style.width = ''; if (!cab.classList.contains('full')) return; const wide = innerWidth > innerHeight * 1.1; cab.classList.toggle('wide', wide);
+    const st = getComputedStyle(cab), W = cab.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = cab.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom), box = $('stage').getBoundingClientRect(), k = (box.height || 1) / (box.width || 1);
+    const rest = wide ? 0 : [...cab.children].reduce((n, c) => n + (c === bezel ? 16 : c.offsetHeight), 0), w = Math.min(wide ? W * .62 : W, (H - rest - (wide ? 16 : 0)) / k + 16); bezel.style.width = Math.max(220, w) + 'px';
+  };
+  const full = on => {
+    cab.classList.toggle('full', on); document.body.classList.toggle('locked', on); if (!on) cab.classList.remove('wide'); $('full').textContent = on ? 'Exit full screen' : 'Full screen'; $('full').setAttribute('aria-pressed', on);
+    try { if (on) document.documentElement.requestFullscreen?.()?.catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch { /* the window itself is filled anyway */ } fit(); setTimeout(fit, 250);
+  };
+  $('full').onclick = () => full(!cab.classList.contains('full')); addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && cab.classList.contains('full')) full(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && cab.classList.contains('full') && !document.querySelector('.arena')) full(false); });
+  new ResizeObserver(fit).observe($('options'));
+
   const label = () => { $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); };
   $('sound').onclick = () => { sound = !sound; Store.set('sound', sound); label(); beep('tick'); };
   let armed = 0;

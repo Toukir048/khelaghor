@@ -1,5 +1,5 @@
 GAMES.push({
-  id: 'tdm', name: 'Container yard TDM', tab: '3D team battle', hint: 'Two teams, first to 40. Pick a weapon, then create a room or practice with bots.',
+  id: 'tdm', name: 'Container yard TDM', tab: '3D team battle', hint: 'Two teams, first to 40. Choose a player and a weapon, then create a room or practice with bots.',
   icon: '<path d="M4 17h19l2-3h11v4H26l-2 3h-6l-2 7h-5l2-7H9l-5 4z" fill="#5b6470"/><circle cx="29" cy="28" r="7" fill="none" stroke="#e2352b" stroke-width="2.5"/><path d="M29 18v6M29 32v6M19 28h6M33 28h6" stroke="#e2352b" stroke-width="2.5"/>',
   summary: () => `${Store.get('tdm.stats', {}).k || 0} kills`,
   mount(root, api) {
@@ -7,10 +7,12 @@ GAMES.push({
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
     const btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
     const poster = el('div', { className: 'poster' }), panel = el('div', { className: 'lobby' }); root.append(poster, panel);
+    let loadText = 'Loading players';
     let peer = null, links = [], hostLink = null, isHost = false, me = 0, code = '', phase = 'menu';       // menu, wait, lobby, play, over
     let roster = [], bots = true, sim = null, seq = 0, seen = -1, clock = null, lastNet = 0, simT = 0, heard = 0, dead = false;
     let name = String(Store.get('tdm.name', '')).slice(0, 12), gun = Math.max(0, Math.min(3, Store.get('tdm.gun', 0) | 0)), level = Store.get('tdm.level', 'Normal'); if (!TDM.LEVELS[level]) level = 'Normal';
-    let view = null, raf = 0, last = 0;
+    let view = null, raf = 0, last = 0, who = Math.max(0, Math.min(3, Store.get('tdm.who', 0) | 0)), picked = false, stage = null;
+    const CAST = People.CAST.soldiers, sexOf = p => CAST[p?.[16] ?? who]?.sex || 'm';
     const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, 12) || 'Player';
     const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
     const num = v => Number.isFinite(v) ? v : 0;
@@ -20,15 +22,20 @@ GAMES.push({
     const stats = () => { const s = Store.get('tdm.stats', {}); api.hud([['Kills', s.k || 0], ['Wins', s.w || 0], ['Matches', s.n || 0], ['Best kills', s.b || 0]]); };
     const setGun = i => { gun = i; Store.set('tdm.gun', i); choices(); };
     const choices = () => api.options([...TDM.GUNS.slice(0, 4).map((g, i) => ({ label: g.name, on: i === gun, run: () => setGun(i) })), ...(phase === 'menu' || isHost ? [{ label: 'Bots: ' + level, run() { const k = Object.keys(TDM.LEVELS); level = k[(k.indexOf(level) + 1) % 3]; Store.set('tdm.level', level); choices(); } }] : [])]);
+    const pick = () => {                                     // first screen: choose who you play as
+      phase = 'menu'; stats(); choices(); panel.classList.add('pick');
+      const row = el('div', { className: 'cast' }, ...CAST.map((p, i) => { const b = btn(p.name, () => { who = i; Store.set('tdm.who', i); for (const q of row.children) q.setAttribute('aria-pressed', q === b); People.say(api.audio(), p.sex, 'start', { rank: 3, gap: 0 }); }); b.setAttribute('aria-pressed', i === who); return b; }));
+      show(el('strong', { textContent: 'Choose your player' }), el('p', { className: 'note', textContent: loadText }), el('span', { className: 'gap' }), row, btn('Next', () => { picked = true; menu(); }, 'main'));
+    };
     const menu = (msg = '') => {
-      phase = 'menu'; stats(); choices();
+      if (!picked && !msg) return pick(); panel.classList.remove('pick'); phase = 'menu'; stats(); choices();
       const who = el('input', { id: 'tdm-name', maxLength: 12, value: name, placeholder: 'Your name', autocomplete: 'off' }), room = el('input', { id: 'tdm-code', maxLength: 5, placeholder: 'Room code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: invited, className: 'code' }), note = el('p', { className: 'note', textContent: msg }); note.setAttribute('role', 'status');
       room.oninput = () => { room.value = room.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
       const keep = () => { name = cleanName(who.value); Store.set('tdm.name', name); }, go = () => { keep(); if (room.value.length !== 5) { note.textContent = 'The code has 5 letters.'; room.focus(); return; } join(room.value); };
       room.onkeydown = e => { if (e.key === 'Enter') go(); };
-      show(el('strong', { textContent: 'Team deathmatch' }), el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who, btn('Create room', () => { keep(); create(); }, 'main'), el('label', { htmlFor: 'tdm-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), btn('Practice with bots', () => { keep(); practice(); }), note);
+      show(el('strong', { textContent: 'Team deathmatch' }), el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who, btn('Create room', () => { keep(); create(); }, 'main'), el('label', { htmlFor: 'tdm-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), el('div', { className: 'row' }, btn('Practice with bots', () => { keep(); practice(); }), btn('Change player', () => { picked = false; pick(); })), note);
     };
-    const waiting = text => { phase = 'wait'; show(el('strong', { textContent: text }), btn('Cancel', () => leave())); };
+    const waiting = text => { panel.classList.remove('pick'); phase = 'wait'; show(el('strong', { textContent: text }), btn('Cancel', () => leave())); };
     const lobby = () => {
       phase = 'lobby'; stats(); choices();
       const sides = el('div', { className: 'sides' }), mine = roster.find(p => p.id === me)?.team;
@@ -52,7 +59,7 @@ GAMES.push({
       shut(); waiting('Opening room'); const mine = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
       try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
       if (phase !== 'wait') return; const p = peer = new Peer(PREFIX + mine, peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('The room server did not answer. Try again.'); }, 15000);
-      p.on('open', () => { if (peer !== p || isHost) return; clearTimeout(limit); code = mine; isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun }]; startClock(); lobby(); });
+      p.on('open', () => { if (peer !== p || isHost) return; clearTimeout(limit); code = mine; isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun, who }]; startClock(); lobby(); });
       p.on('connection', l => { if (peer === p) welcome(l); });
       p.on('disconnected', () => { if (peer === p && !p.destroyed) setTimeout(() => { if (peer === p && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
       p.on('error', e => { if (peer !== p) return; clearTimeout(limit); if (e.type === 'unavailable-id' && phase === 'wait' && tries < 4) return create(tries + 1); if (phase === 'wait') leave('Could not open a room. Check your internet and try again.'); });
@@ -62,7 +69,7 @@ GAMES.push({
         if (!isHost || !m || typeof m !== 'object') return; l.heard = performance.now();
         if (m.t === 'hi' && l.pid === undefined) {
           const id = [1, 2, 3].find(i => !roster.some(p => p.id === i)), no = phase !== 'lobby' ? 'The match has already started.' : id === undefined ? 'This room is full.' : ''; if (no) { send(l, { t: 'no', why: no }); setTimeout(() => l.close(), 1500); return; }
-          l.pid = id; links.push(l); const n = roster.filter(p => p.team === 0).length; roster.push({ id, name: cleanName(m.name), team: n > roster.length - n ? 1 : 0, gun: 0 }); roster.sort((a, b) => a.id - b.id); send(l, { t: 'ok', id }); sendLobby(); api.sound('point'); lobby();
+          l.pid = id; links.push(l); const n = roster.filter(p => p.team === 0).length; roster.push({ id, name: cleanName(m.name), team: n > roster.length - n ? 1 : 0, gun: 0, who: Math.max(0, Math.min(3, num(m.who) | 0)) }); roster.sort((a, b) => a.id - b.id); send(l, { t: 'ok', id }); sendLobby(); api.sound('point'); lobby();
         } else if (l.pid === undefined) return;
         else if (m.t === 'team' && phase === 'lobby') { swap(l.pid, m.team === 1); lobby(); sendLobby(); }
         else if (m.t === 'i') {
@@ -78,7 +85,7 @@ GAMES.push({
       if (phase !== 'wait') return; const p = peer = new Peer(peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('Could not reach that room. Try another network, such as Wi-Fi.'); }, 20000);
       p.on('error', e => { if (peer !== p || phase !== 'wait') return; clearTimeout(limit); leave(e.type === 'peer-unavailable' ? 'No room with that code.' : 'Could not connect. Check your internet and try again.'); });
       p.on('open', () => {
-        if (peer !== p || hostLink) return; const l = hostLink = p.connect(PREFIX + c5, { serialization: 'json' }); l.on('open', () => l.send({ t: 'hi', name }));
+        if (peer !== p || hostLink) return; const l = hostLink = p.connect(PREFIX + c5, { serialization: 'json' }); l.on('open', () => l.send({ t: 'hi', name, who }));
         l.on('data', m => {
           if (peer !== p || !m || typeof m !== 'object') return; heard = performance.now();
           if (m.t === 'no') { clearTimeout(limit); return leave(m.why === 'This room is full.' ? m.why : 'The match has already started.'); }
@@ -90,10 +97,10 @@ GAMES.push({
         const gone = () => { if (peer === p && phase !== 'menu') leave('The host left the room.'); }; l.on('close', gone); l.on('error', gone);
       });
     };
-    const practice = () => { shut(); isHost = true; me = 0; bots = true; roster = [{ id: 0, name, team: 0, gun }]; startClock(); begin(); };
+    const practice = () => { shut(); isHost = true; me = 0; bots = true; roster = [{ id: 0, name, team: 0, gun, who }]; startClock(); begin(); };
     const nameOf = id => id >= 10 ? BOTS[(id - 10) % 8] : roster.find(p => p.id === id)?.name || 'Bot';
     const begin = () => {
-      if (!isHost) return; const mine = roster.find(p => p.id === 0); if (mine) mine.gun = gun; const people = roster.map(p => ({ id: p.id, team: p.team, gun: p.gun })); let b = 10; if (bots) for (const t of [0, 1]) while (people.filter(p => p.team === t).length < TDM.TEAM) people.push({ id: b++, team: t, bot: true });
+      if (!isHost) return; const mine = roster.find(p => p.id === 0); if (mine) mine.gun = gun; const people = roster.map(p => ({ id: p.id, team: p.team, gun: p.gun, who: p.who })); let b = 10; if (bots) for (const t of [0, 1]) while (people.filter(p => p.team === t).length < TDM.TEAM) people.push({ id: b++, team: t, bot: true });
       if (new Set(people.map(p => p.team)).size < 2) return; sim = TDM.create(people, level); const s = sim.snapshot(); all(s); receive(s);
     };
     // A worker timer keeps the host running when its tab is in the background.
@@ -127,20 +134,19 @@ GAMES.push({
     };
     const ICON = { fire: '<path d="M12 3l3 5v9H9V8z M9 19h6v2H9z"/>', ads: '<path d="M11 1h2v5h-2zM11 18h2v5h-2zM1 11h5v2H1zM18 11h5v2h-5z"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5"/>', jump: '<path d="M12 3l7 8h-4v5H9v-5H5zM6 18h12v3H6z"/>', crouch: '<path d="M12 21l-7-8h4V8h6v5h4zM6 3h12v3H6z"/>', reload: '<path d="M12 4a8 8 0 1 1-7.7 5.800l2.9.800A5 5 0 1 0 12 7v3L7 5.5 12 1z"/>', nade: '<path d="M10 2h5l4 5-1.6 1.200L15 5.500V8a7 7 0 1 1-5 0z"/>', swap: '<path d="M7 3v4h12v3H7v4L1 8.500zM17 21v-4H5v-3h12v-4l6 5.500z"/>', menu: '<path d="M3 5h18v3H3zM3 10.500h18v3H3zM3 16h18v3H3z"/>' };
     const svg = k => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[k]}</svg>`;
-    const hold = (k, label, down, up) => { const b = el('button', { type: 'button', className: 'pad ' + k, innerHTML: svg(k) }); b.setAttribute('aria-label', label); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); down(); if (k === 'fire' || k === 'ads') { ctl.looks.set(e.pointerId, [e.clientX, e.clientY]); b.setPointerCapture(e.pointerId); } }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, e => { b.classList.remove('on'); ctl.looks.delete(e.pointerId); up?.(); }); return b; };
-    const act = { jump: () => { ctl.j++; }, reload: () => { ctl.r++; }, nade: () => { ctl.n++; }, swap: () => { ctl.s = ctl.s ? 0 : 1; ctl.ads = false; }, ads: () => { ctl.ads = !ctl.ads; }, crouch: () => { ctl.crouch = !ctl.crouch; } };
+    const hold = (k, label, down, up) => { const b = el('button', { type: 'button', className: 'pad ' + k, innerHTML: svg(k) }); b.setAttribute('aria-label', label); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); down(); if (k === 'fire' || k === 'ads') { ctl.looks.set(e.pointerId, stage.at(e.clientX, e.clientY)); b.setPointerCapture(e.pointerId); } }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, e => { b.classList.remove('on'); ctl.looks.delete(e.pointerId); up?.(); }); return b; };
+    const act = { jump: () => { ctl.j++; }, reload: () => { ctl.r++; if (mine && ammo < TDM.GUNS[mine[8]].mag) shout(mine, 'load', 0, 2, 8); }, nade: () => { ctl.n++; if (mine?.[14]) shout(mine, 'nade', 0, 3, 3); }, swap: () => { ctl.s = ctl.s ? 0 : 1; ctl.ads = false; }, ads: () => { ctl.ads = !ctl.ads; }, crouch: () => { ctl.crouch = !ctl.crouch; } };
     const open3d = () => {
       if (shell) return; calm(); buf = []; offset = null; lastEv = 0; mine = null; life = -1; counted = false; feed = []; pops = []; menuOpen = false; ctl.ads = ctl.crouch = false; ctl.s = 0; body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, j: ctl.j };
       const d = c => el('div', { className: c }); ui = { score: d('score'), feed: d('feed'), cross: d('cross'), scope: d('scope'), hit: d('hit'), hurt: d('hurt'), dir: d('dir'), hp: d('hp'), ammo: d('ammo'), mid: d('mid'), knob: d('knob'), stick: d('stick'), map: el('canvas', { width: 180, height: 120, className: 'map' }), tip: d('tip') };
       ui.cross.append(el('i'), el('i'), el('i'), el('i')); ui.stick.append(ui.knob); ui.hp.append(el('span'), el('i'));
-      shell = el('div', { className: 'tdm' + (touch ? ' touch' : '') }); shell.append(view.canvas, ui.scope, ui.hurt, ui.dir, ui.cross, ui.hit, ui.map, ui.score, ui.feed, ui.hp, ui.ammo, ui.tip);
+      stage = Arena.open(view.canvas, (w, h) => view?.size(w, h)); shell = stage.el; shell.classList.add('tdm'); shell.append(ui.scope, ui.hurt, ui.dir, ui.cross, ui.hit, ui.map, ui.score, ui.feed, ui.hp, ui.ammo, ui.tip);
       if (touch) shell.append(ui.stick, hold('fire', 'Fire', () => { ctl.fire = true; }, () => { ctl.fire = false; }), hold('ads', 'Aim', act.ads), hold('jump', 'Jump', act.jump), hold('crouch', 'Crouch', act.crouch), hold('reload', 'Reload', act.reload), hold('nade', 'Grenade', act.nade), hold('swap', 'Switch weapon', act.swap));
-      const m = el('button', { type: 'button', className: 'pad menu', innerHTML: svg('menu'), onclick: () => pause() }); m.setAttribute('aria-label', 'Menu'); shell.append(m, ui.mid); document.body.append(shell); document.body.classList.add('locked'); document.activeElement?.blur?.();
-      ui.tip.textContent = touch ? innerHeight > innerWidth ? 'Turn your phone sideways for a wider view' : 'Left thumb moves, right thumb looks' : 'WASD move, mouse aim, right click scope, R reload, G grenade, C crouch, Q switch'; setTimeout(() => { ui.tip.textContent = ''; }, 6000);
-      sizer.observe(shell); view.size(shell.clientWidth, shell.clientHeight); listen(true); cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); if (!touch) grab();
+      const m = el('button', { type: 'button', className: 'pad menu', innerHTML: svg('menu'), onclick: () => pause() }); m.setAttribute('aria-label', 'Menu'); shell.append(m, ui.mid); document.activeElement?.blur?.();
+      ui.tip.textContent = touch ? 'Left thumb moves, right thumb looks' : 'WASD move, mouse aim, right click scope, R reload, G grenade, C crouch, Q switch'; setTimeout(() => { ui.tip.textContent = ''; }, 6000);
+      listen(true); People.say(api.audio(), CAST[who].sex, 'start', { rank: 2, gap: 0 }); People.warm(api.audio(), CAST[who].sex, ['fire', 'hurt', 'kill', 'head', 'down', 'load']); cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); if (!touch) grab();
     };
-    const close3d = () => { if (!shell) return; listen(false); sizer.disconnect(); if (document.pointerLockElement) document.exitPointerLock(); shell.remove(); shell = null; ui = {}; document.body.classList.remove('locked'); cancelAnimationFrame(raf); raf = 0; if (view) { poster.append(view.canvas); fit(); posterLoop(); } };
-    const sizer = new ResizeObserver(() => { if (shell && view) view.size(shell.clientWidth, shell.clientHeight); });
+    const close3d = () => { if (!shell) return; listen(false); if (document.pointerLockElement) document.exitPointerLock(); if (view) poster.append(view.canvas); stage.close(); stage = shell = null; ui = {}; cancelAnimationFrame(raf); raf = 0; if (view) { fit(); posterLoop(); } };
     const grab = () => { try { const p = view.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* the mouse still works without a lock */ } };
     const pause = () => { if (phase !== 'play') return; menuOpen = true; calm(); if (document.pointerLockElement) document.exitPointerLock(); card(); };
     const card = () => {                                    // respawn, menu and result cards
@@ -156,7 +162,7 @@ GAMES.push({
       }
     };
     const receive = s => {
-      if (phase !== 'play' && phase !== 'over' || phase === 'over' && !s.over) { if (!view) { if (failed) leave('This device could not start 3D graphics.'); return; } close3d(); phase = 'play'; show(); api.played(); open3d(); }
+      if (phase !== 'play' && phase !== 'over' || phase === 'over' && !s.over) { if (!view) { if (failed) leave('The 3D players did not load. Check your internet and open the game again.'); return; } close3d(); phase = 'play'; show(); api.played(); open3d(); }
       const off = s.T - now(); if (offset === null || Math.abs(off - offset) > .5) offset = off; else offset += (off - offset) * (off > offset ? .2 : .03);
       const was = mine; buf.push(s); while (buf.length > 24) buf.shift(); mine = s.p.find(p => p[0] === me) || null;
       if (mine) {
@@ -166,16 +172,17 @@ GAMES.push({
       }
       for (const e of s.e) if (e[0] > lastEv) { lastEv = e[0]; happened(e, s); }
       ui.score.replaceChildren(el('b', { textContent: s.sc[0], className: 'blue' }), el('span', { textContent: `${Math.floor(s.left / 60)}:${String(s.left % 60).padStart(2, '0')}` }), el('b', { textContent: s.sc[1], className: 'orange' }));
-      if (s.over && phase === 'play') { phase = 'over'; calm(); if (document.pointerLockElement) document.exitPointerLock(); if (!counted && mine) { counted = true; const st = { ...Store.get('tdm.stats', {}) }; st.n = (st.n || 0) + 1; st.k = (st.k || 0) + mine[11]; if (s.win === mine[1]) st.w = (st.w || 0) + 1; st.b = Math.max(st.b || 0, mine[11]); Store.set('tdm.stats', st); stats(); } api.sound(mine && s.win === mine[1] ? 'win' : 'lose'); state = 0; }
+      if (s.over && phase === 'play') { phase = 'over'; calm(); if (document.pointerLockElement) document.exitPointerLock(); if (!counted && mine) { counted = true; const st = { ...Store.get('tdm.stats', {}) }; st.n = (st.n || 0) + 1; st.k = (st.k || 0) + mine[11]; if (s.win === mine[1]) st.w = (st.w || 0) + 1; st.b = Math.max(st.b || 0, mine[11]); Store.set('tdm.stats', st); stats(); } api.sound(mine && s.win === mine[1] ? 'win' : 'lose'); setTimeout(() => shout(mine, mine && s.win === mine[1] ? 'win' : 'lose', 0, 5, 1), 700); state = 0; }
       card();
     };
     const happened = (e, s) => {
       const [, k, a, b, c, d] = e, find = id => s.p.find(p => p[0] === id), far = p => p ? Math.hypot(p[2] - body.x, p[4] - body.z) : 30;
-      if (k === 's') { if (a !== me) { view.fire(a, b, e.slice(4, -1).length % 3 ? e.slice(4) : e.slice(4, -1), null); noise('shot', far(find(a)), b); } }
-      else if (k === 'h') { const v = find(b), top = v && v[3] + (v[10] & 2 ? .9 : 1.25); if (v && b !== me) view.puff(v[2], top + (d ? .35 : 0), v[4], d); if (a === me && b !== me) { hitAt = now(); hitHead = !!d; noise('hit', d ? 1 : 0); } if (b === me) { hurtAt = now(); const from = find(a); if (from) hurtFrom = Math.atan2(-(from[2] - body.x), -(from[4] - body.z)); noise('hurt', 0); } }
-      else if (k === 'k') { const g = c === 5 ? 'Grenade' : TDM.GUNS[c]?.name || ''; feed.push([now(), a, b, g, d, find(a)?.[1], find(b)?.[1]]); if (feed.length > 5) feed.shift(); drawFeed(); if (a === me && b !== me) { pops = [now(), nameOf(b), d]; api.sound('point'); } }
+      if (k === 's') { if (a !== me) { if (Math.random() < .12) shout(find(a), 'fire', far(find(a))); view.fire(a, b, e.slice(4, -1).length % 3 ? e.slice(4) : e.slice(4, -1), null); noise('shot', far(find(a)), b); } }
+      else if (k === 'h') { const v = find(b), top = v && v[3] + (v[10] & 2 ? .9 : 1.25); if (v && b !== me) view.puff(v[2], top + (d ? .35 : 0), v[4], d); if (a === me && b !== me) { hitAt = now(); hitHead = !!d; noise('hit', d ? 1 : 0); } if (b === me) { hurtAt = now(); const from = find(a); if (from) hurtFrom = Math.atan2(-(from[2] - body.x), -(from[4] - body.z)); noise('hurt', 0); if (mine && mine[7] > 0) shout(mine, 'hurt', 0, 3, 4.5); } }
+      else if (k === 'k') { const g = c === 5 ? 'Grenade' : TDM.GUNS[c]?.name || ''; feed.push([now(), a, b, g, d, find(a)?.[1], find(b)?.[1]]); if (feed.length > 5) feed.shift(); drawFeed(); if (b === me) shout(mine, 'down', 0, 4, 1); if (a === me && b !== me) { pops = [now(), nameOf(b), d]; api.sound('point'); shout(mine, d ? 'head' : 'kill', 0, 3, 2.5); } }
       else if (k === 'g') { view.blast(a, b, c); noise('boom', Math.hypot(a - body.x, c - body.z)); }
     };
+    const shout = (p, kind, d = 0, rank = 1, gap = 7) => { if (p && d < 22) People.say(api.audio(), sexOf(p), kind, { rank, gap, volume: d ? .5 / (1 + d / 8) : .95 }); };
     const drawFeed = () => { feed = feed.filter(f => now() - f[0] < 5); ui.feed.replaceChildren(...feed.map(([, a, b, g, h, ta, tb]) => el('p', { className: a === me || b === me ? 'me' : '' }, el('b', { textContent: nameOf(a), className: ta ? 'orange' : 'blue' }), ` ${g}${h ? ', headshot' : ''} `, el('b', { textContent: nameOf(b), className: tb ? 'orange' : 'blue' })))); };
 
     /* ---- sound, made on the spot ---- */
@@ -200,14 +207,14 @@ GAMES.push({
         TDM.move(body, { ...i, ads: ctl.ads && !loading }, dt); const lag = isHost ? 0 : .09, ex = mine[2] + body.vx * lag - body.x, ey = mine[3] - body.y, ez = mine[4] + body.vz * lag - body.z, far = Math.hypot(ex, ez), pull = far > 2.5 || Math.abs(ey) > 2 ? 1 : far > .25 ? Math.min(1, dt * 5) : Math.min(1, dt * 1.5); body.x += ex * pull; body.z += ez * pull; if (Math.abs(ey) > .5 || pull === 1) body.y += ey * pull;
         cool -= dt; const slot = ctl.s ? 4 : null, right = slot === null ? g !== 4 : g === 4;
         if (i.f && cool <= 0 && ammo > 0 && !loading && right) {   // show my own shot straight away
-          cool = w.wait; ammo--; shotAt = now(); const from = TDM.shoulder(body, yaw), sp = ctl.ads ? w.spread * .25 : w.spread, ends = []; for (let n = 0; n < w.n; n++) { const r = Math.random() * (g === 2 ? w.spread : g === 3 && ctl.ads ? 0 : sp), q = Math.random() * 6.28, d = TDM.dirOf(yaw + Math.cos(q) * r, i.pitch + Math.sin(q) * r), l = TDM.ray(from, d, 90); ends.push(from[0] + d[0] * l, from[1] + d[1] * l, from[2] + d[2] * l); }
+          cool = w.wait; ammo--; shotAt = now(); shout(mine, 'fire', 0, 2, 6); const from = TDM.shoulder(body, yaw), sp = ctl.ads ? w.spread * .25 : w.spread, ends = []; for (let n = 0; n < w.n; n++) { const r = Math.random() * (g === 2 ? w.spread : g === 3 && ctl.ads ? 0 : sp), q = Math.random() * 6.28, d = TDM.dirOf(yaw + Math.cos(q) * r, i.pitch + Math.sin(q) * r), l = TDM.ray(from, d, 90); ends.push(from[0] + d[0] * l, from[1] + d[1] * l, from[2] + d[2] * l); }
           view.fire(me, g, ends, null); noise('shot', 0, g); kick += w.kick * (ctl.ads ? .75 : 1) * (ctl.crouch ? .7 : 1); yaw += (Math.random() - .5) * w.kick * .7;
         }
         const sp = Math.hypot(body.vx, body.vz); if (body.ground && sp > 1.5) { stepT += dt * sp; if (stepT > 2.3) { stepT = 0; noise('step', 0); } }
       }
       const settle = kick * Math.min(1, dt * 7); kick -= settle; if (i.f) pitch += settle * .3; pitch = Math.max(-1.25, Math.min(1.25, pitch));
       if (touch && alive && ctl.looks.size) { /* slowed turning near an enemy is applied in look() */ }
-      const list = b.p.map(p => { const o = a.p.find(q => q[0] === p[0]), own = p[0] === me && alive, same = o && o[15] === p[15], m = (n, k1 = k) => same ? o[n] + (p[n] - o[n]) * k1 : p[n], f = p[10], s = { id: p[0], team: p[1], x: m(2), y: m(3), z: m(4), yaw: same ? turnTo(o[5], p[5], k) : p[5], pitch: m(6), gun: p[8], alive: !!(f & 1), crouch: !!(f & 2), ads: !!(f & 4), ground: !!(f & 16), loading: !!(f & 32), name: nameOf(p[0]), friend: p[1] === team && p[0] !== me }; if (own) Object.assign(s, { x: body.x, y: body.y, z: body.z, yaw, pitch: i.pitch, crouch: body.crouch, ground: body.ground, ads: ctl.ads }); return s; });
+      const list = b.p.map(p => { const o = a.p.find(q => q[0] === p[0]), own = p[0] === me && alive, same = o && o[15] === p[15], m = (n, k1 = k) => same ? o[n] + (p[n] - o[n]) * k1 : p[n], f = p[10], s = { id: p[0], team: p[1], who: p[16] & 3, x: m(2), y: m(3), z: m(4), yaw: same ? turnTo(o[5], p[5], k) : p[5], pitch: m(6), gun: p[8], alive: !!(f & 1), crouch: !!(f & 2), ads: !!(f & 4), ground: !!(f & 16), loading: !!(f & 32), name: nameOf(p[0]), friend: p[1] === team && p[0] !== me }; if (own) Object.assign(s, { x: body.x, y: body.y, z: body.z, yaw, pitch: i.pitch, crouch: body.crouch, ground: body.ground, ads: ctl.ads }); return s; });
       seenFoes = list.filter(s => s.alive && s.team !== team);
       const self = list.find(s => s.id === me), scoped = ctl.ads && alive && !loading && phase === 'play'; zoom += ((scoped ? 1 : 0) - zoom) * Math.min(1, dt * 14); const sniper = g === 3 && zoom > .75 && scoped;
       if (self && (alive || phase === 'over')) { const p = { x: self.x, y: self.y, z: self.z, crouch: self.crouch }, o = TDM.shoulder(p, yaw), dir = TDM.dirOf(yaw, i.pitch), want = 2.35 - zoom * 1.35, room = TDM.ray(o, dir.map(v => -v), want + .3) - .25, to = Math.max(.05, Math.min(want, room)); dist = to < dist ? to : dist + (to - dist) * Math.min(1, dt * 8); if (g === 3 && zoom > .75) dist = .05; self.hide = dist < .75; const sy = drift[1] += (o[1] - drift[1]) * (Math.abs(o[1] - drift[1]) > 1.5 ? 1 : Math.min(1, dt * 16)); view.look([o[0] - dir[0] * dist, Math.max(.15, sy - dir[1] * dist), o[2] - dir[2] * dist], yaw, i.pitch, 68 + (w.zoom - 68) * zoom); }
@@ -239,24 +246,24 @@ GAMES.push({
       mousemove(e) { if (!touch && (document.pointerLockElement || !locked)) look(e.movementX, e.movementY, .0022); },
       pointerdown(e) {
         if (e.target.closest('.mid,.pad')) return; e.preventDefault(); if (e.pointerType === 'mouse') { if (!document.pointerLockElement && !menuOpen && phase === 'play') grab(); if (e.button === 0) ctl.fire = true; if (e.button === 2) ctl.ads = true; return; }
-        const r = shell.getBoundingClientRect(); if (e.clientX < r.width * .42 && !ctl.stick) { ctl.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }; Object.assign(ui.stick.style, { left: e.clientX + 'px', top: e.clientY + 'px', bottom: 'auto' }); ui.stick.classList.add('on'); } else ctl.looks.set(e.pointerId, [e.clientX, e.clientY]);
+        const [x, y] = stage.at(e.clientX, e.clientY); if (x < stage.w * .42 && !ctl.stick) { ctl.stick = { id: e.pointerId, ox: x, oy: y, x: 0, y: 0 }; Object.assign(ui.stick.style, { left: x + 'px', top: y + 'px', bottom: 'auto' }); ui.stick.classList.add('on'); } else ctl.looks.set(e.pointerId, [x, y]);
       },
       pointermove(e) {
-        if (e.pointerType === 'mouse') return; const s = ctl.stick; if (s?.id === e.pointerId) { const dx = e.clientX - s.ox, dy = e.clientY - s.oy, l = Math.hypot(dx, dy), m = Math.max(46, l); s.x = l > 8 ? dx / m : 0; s.y = l > 8 ? -dy / m : 0; ui.knob.style.transform = `translate(${dx / m * 44}px,${dy / m * 44}px)`; return; }
-        const p = ctl.looks.get(e.pointerId); if (p) { look(e.clientX - p[0], e.clientY - p[1], .0062); p[0] = e.clientX; p[1] = e.clientY; }
+        if (e.pointerType === 'mouse' || !stage) return; const [x, y] = stage.at(e.clientX, e.clientY), s = ctl.stick; if (s?.id === e.pointerId) { const dx = x - s.ox, dy = y - s.oy, l = Math.hypot(dx, dy), m = Math.max(46, l); s.x = l > 8 ? dx / m : 0; s.y = l > 8 ? -dy / m : 0; ui.knob.style.transform = `translate(${dx / m * 44}px,${dy / m * 44}px)`; return; }
+        const p = ctl.looks.get(e.pointerId); if (p) { look(x - p[0], y - p[1], .0062); p[0] = x; p[1] = y; }
       },
       pointerup(e) { if (e.pointerType === 'mouse') { if (e.button === 0) ctl.fire = false; if (e.button === 2) ctl.ads = false; return; } if (ctl.stick?.id === e.pointerId) { ctl.stick = null; ui.knob.style.transform = ''; ui.stick.classList.remove('on'); ui.stick.removeAttribute('style'); } ctl.looks.delete(e.pointerId); },
-      wheel(e) { if (!e.target.closest?.('.mid')) { e.preventDefault(); if (Math.abs(e.deltaY) > 20) ctl.s = e.deltaY > 0 ? 1 : 0; } }, contextmenu(e) { e.preventDefault(); }, touchmove(e) { if (!e.target.closest?.('.mid')) e.preventDefault(); }, touchstart(e) { if (!e.target.closest?.('.mid,.menu')) e.preventDefault(); },
+      wheel(e) { if (!e.target.closest?.('.mid')) { e.preventDefault(); if (Math.abs(e.deltaY) > 20) ctl.s = e.deltaY > 0 ? 1 : 0; } },
       pointerlockchange() { const had = locked; locked = !!document.pointerLockElement; if (had && !locked && phase === 'play' && !menuOpen) pause(); }
     };
     on.pointercancel = on.pointerup;
-    const listen = yes => { const f = yes ? 'addEventListener' : 'removeEventListener'; for (const k of ['keydown', 'keyup']) window[f](k, on[k], true); document[f]('pointerlockchange', on.pointerlockchange); if (shell) for (const k of ['mousemove', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'contextmenu', 'touchmove', 'touchstart']) shell[f](k, on[k], { passive: false }); };
+    const listen = yes => { const f = yes ? 'addEventListener' : 'removeEventListener'; for (const k of ['keydown', 'keyup']) window[f](k, on[k], true); document[f]('pointerlockchange', on.pointerlockchange); if (shell) for (const k of ['mousemove', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel']) shell[f](k, on[k], { passive: false }); };
 
     /* ---- the slow camera flight behind the menu ---- */
-    let failed = false; const fit = () => view?.size(poster.clientWidth, poster.clientHeight), watch = new ResizeObserver(() => { if (!shell) fit(); });
-    const cast = [0, 1, 2, 3].map(i => ({ id: 90 + i, team: i % 2, x: [-7.6, -6.2, -8.8, -5.4][i], y: 0, z: [-.6, .8, 1.3, 2.2][i], yaw: Math.PI + [.3, -.2, .5, -.5][i], pitch: 0, gun: i, alive: true, crouch: i === 3, ads: i === 1, ground: true }));
-    const posterLoop = () => { cancelAnimationFrame(raf); last = 0; const go = ms => { if (shell || dead) return; raf = requestAnimationFrame(go); if (ms - last < 40) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; const a = Math.sin(ms / 9000) * .5; cast[0].gun = gun; view.look([-7 + Math.sin(a) * 4.4, 1.55, 1 + Math.cos(a) * 4.4], a, -.02, 50); view.draw(cast, [], dt); }; raf = requestAnimationFrame(go); };
-    const load = async () => { try { if (!window.THREE) await script('js/vendor/three.min.js'); if (dead) return; view = createTDMView(); poster.append(view.canvas); fit(); watch.observe(poster); if (!shell) posterLoop(); } catch (e) { console.error(e); failed = true; if (!dead) menu('This device could not start 3D graphics.'); } };
+    let failed = false;  const fit = () => view?.size(poster.clientWidth, poster.clientHeight), watch = new ResizeObserver(() => { if (!shell) fit(); });
+    const model = { id: 90, team: 0, who, x: -7, y: 0, z: 1, yaw: Math.PI, pitch: 0, gun, alive: true, crouch: false, ads: false, ground: true };
+    const posterLoop = () => { cancelAnimationFrame(raf); last = 0; const go = ms => { if (shell || dead) return; raf = requestAnimationFrame(go); if (ms - last < 40) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; const a = Math.sin(ms / 4200) * .75, pose = panel.classList.contains('pick'), d = pose ? 3.1 : 2.5; model.gun = gun; model.who = who; view.look([-7 + Math.sin(a) * d, pose ? .95 : 1.3, 1 + Math.cos(a) * d], a, -.01, 42); view.draw([model], [], dt); }; raf = requestAnimationFrame(go); };
+    const load = async () => { try { await People.load(CAST, (n, all) => { loadText = n < all ? `Loading players ${n} of ${all}` : ''; const t = panel.querySelector('.pick .note, .note'); if (t && panel.classList.contains('pick')) t.textContent = loadText; }); if (dead) return; view = createTDMView(); poster.append(view.canvas); fit(); watch.observe(poster); if (!shell) posterLoop(); } catch (e) { console.error(e); failed = true; if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } };
 
     const invited = (/^#tdm-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => shut(); addEventListener('pagehide', bye); menu(); load();
     return { pause: calm, destroy() { shut(); dead = true; removeEventListener('pagehide', bye); watch.disconnect(); cancelAnimationFrame(raf); view?.dispose(); view = null; } };
