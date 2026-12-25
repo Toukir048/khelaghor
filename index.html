@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khelaghor arcade</title>
+<meta name="claude:search" content="A small browser arcade with seven games: a 3D highway car game, a four-player online battle royale with room codes, Snake, 2048, Memory match, XO (tic-tac-toe) against the computer, and Brick breaker. Pick a game, play with keyboard, touch or mouse, and scores and unfinished boards are saved in the browser. Looks like a red arcade cabinet on a mango-yellow background.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Khelaghor <span lang="bn">খেলাঘর</span></h1>
+  <button id="sound" class="plain" type="button" aria-pressed="true">Sound on</button>
+</header>
+<main>
+  <nav id="games" aria-label="Games"></nav>
+  <section class="cabinet" aria-labelledby="name">
+    <div class="marquee"><h2 id="name"></h2></div>
+    <dl id="hud"></dl>
+    <div class="bezel"><div id="stage"></div><div id="overlay" hidden></div></div>
+    <div class="deck">
+      <div id="options"></div>
+      <div id="pad"></div>
+      <p id="hint"></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Scores and unfinished boards are saved in this browser only.</p>
+  <button id="clear" class="plain" type="button">Clear saved data</button>
+  <p>Made by Toukir</p>
+</footer>
+<script src="js/store.js"></script>
+<script src="js/car.js"></script>
+<script src="js/royale-sim.js"></script>
+<script src="js/royale.js"></script>
+<script src="js/snake.js"></script>
+<script src="js/2048.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/xo.js"></script>
+<script src="js/bricks.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+{
+  const $ = id => document.getElementById(id);
+  const ARROW = { up: 'M12 4l8 12H4z', down: 'M12 20L4 8h16z', left: 'M4 12L16 4v16z', right: 'M20 12L8 20V4z' };
+  const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', ' ': 'space' };
+  let game, play = null, sound = Store.get('sound', true), audio;
+
+  const TONES = { tick: [[330, 0]], point: [[520, 0], [780, .06]], win: [[520, 0], [660, .1], [880, .2]], lose: [[300, 0], [190, .14]] };
+  const beep = kind => {
+    if (!sound) return;
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.()?.catch(() => {});
+      for (const [f, at] of TONES[kind]) {
+        const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + at;
+        o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.12, t); v.gain.exponentialRampToValueAtTime(.001, t + .13);
+        o.connect(v).connect(audio.destination); o.start(t); o.stop(t + .14);
+      }
+    } catch { /* no audio here */ }
+  };
+
+  const api = {
+    sound: beep,
+    played() { Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); },
+    covered: () => !$('overlay').hidden,
+    hud(rows) { $('hud').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('hud').className = rows.length > 4 ? 'many' : ''; tabs(); },
+    overlay(title, text, label, run) {
+      const o = $('overlay'); o.hidden = !title; o.innerHTML = '';
+      if (!title) return;
+      const h = document.createElement('strong'), p = document.createElement('span'), b = document.createElement('button');
+      h.textContent = title; p.textContent = text; b.textContent = label; b.type = 'button'; b.onclick = run;
+      o.append(h, p, b); b.focus({ preventScroll: true });
+    },
+    options(list) {
+      const box = $('options'), at = [...box.children].indexOf(document.activeElement);
+      box.innerHTML = '';
+      for (const x of list) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = x.label; b.disabled = !!x.off;
+        if ('on' in x) b.setAttribute('aria-pressed', x.on); b.onclick = x.run; box.append(b);
+      }
+      if (at >= 0) box.children[at]?.focus({ preventScroll: true });
+    },
+    pad(dirs, fn) {
+      for (const d of dirs) {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', d);
+        b.style.gridArea = { up: '1/2', left: '2/1', down: '2/2', right: '2/3' }[d];
+        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROW[d]}" fill="currentColor"/></svg>`;
+        b.addEventListener('pointerdown', e => { e.preventDefault(); fn(d); });
+        b.addEventListener('click', e => { if (!e.detail) fn(d); });   // keyboard press
+        $('pad').append(b);
+      }
+    }
+  };
+
+  const nav = $('games');
+  nav.innerHTML = GAMES.map(g => `<button type="button" data-id="${g.id}"><svg viewBox="0 0 40 40" aria-hidden="true">${g.icon}</svg><span>${g.tab}</span><small></small></button>`).join('');
+  const tabs = () => [...nav.children].forEach((b, i) => {
+    b.setAttribute('aria-current', GAMES[i] === game); b.querySelector('small').textContent = GAMES[i].summary();
+  });
+  const idOf = hash => hash.slice(1).split('-')[0];   // #royale-ABCDE is an invite to a room
+  const open = id => {
+    const next = GAMES.find(g => g.id === id) || GAMES[0];
+    play?.destroy(); game = next; play = null;
+    for (const x of ['stage', 'options', 'pad']) $(x).innerHTML = '';
+    api.overlay(); $('name').textContent = game.name; $('hint').textContent = game.hint;
+    Store.set('last', game.id); play = game.mount($('stage'), api); tabs();
+  };
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.id === game.id) return;
+    try { history.replaceState(null, '', '#' + b.dataset.id); } catch { /* hash is optional */ }
+    open(b.dataset.id);
+  });
+  addEventListener('hashchange', () => { const id = idOf(location.hash); if ((id !== game.id || location.hash.includes('-')) && GAMES.some(g => g.id === id)) open(id); });
+
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
+    const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (!k) return;
+    if (k === 'space' && document.activeElement?.closest('button')) return;   // let the focused button work
+    if (play?.key?.(k)) e.preventDefault();
+  });
+  addEventListener('keyup', e => { const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) play?.keyup?.(k); });
+  addEventListener('blur', () => play?.pause?.());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) play?.pause?.(); });
+
+  const label = () => { $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); };
+  $('sound').onclick = () => { sound = !sound; Store.set('sound', sound); label(); beep('tick'); };
+  let armed = 0;
+  $('clear').onclick = () => {
+    if (!armed) { $('clear').textContent = 'Tap again to clear'; armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear saved data'; }, 3000); return; }
+    clearTimeout(armed); armed = 0; Store.clear(); sound = true; label(); open(game.id);
+    $('clear').textContent = 'Cleared'; setTimeout(() => { if (!armed) $('clear').textContent = 'Clear saved data'; }, 1500);
+  };
+  label(); open(idOf(location.hash) || Store.get('last', 'car'));
+}
