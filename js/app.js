@@ -18,6 +18,8 @@
   };
 
   const api = {
+    audio() { if (!sound) return null; try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume?.()?.catch(() => {}); return audio; } catch { return null; } },
+    hint(text) { $('hint').textContent = text; },
     sound: beep,
     played() { Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); },
     covered: () => !$('overlay').hidden,

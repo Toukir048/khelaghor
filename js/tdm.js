@@ -1,0 +1,264 @@
+GAMES.push({
+  id: 'tdm', name: 'Container yard TDM', tab: '3D team battle', hint: 'Two teams, first to 40. Pick a weapon, then create a room or practice with bots.',
+  icon: '<path d="M4 17h19l2-3h11v4H26l-2 3h-6l-2 7h-5l2-7H9l-5 4z" fill="#5b6470"/><circle cx="29" cy="28" r="7" fill="none" stroke="#e2352b" stroke-width="2.5"/><path d="M29 18v6M29 32v6M19 28h6M33 28h6" stroke="#e2352b" stroke-width="2.5"/>',
+  summary: () => `${Store.get('tdm.stats', {}).k || 0} kills`,
+  mount(root, api) {
+    const PREFIX = 'khelaghor-tdm-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', BOTS = ['Shaheen', 'Baaz', 'Doel', 'Tiya', 'Moyna', 'Kokil', 'Shalik', 'Eagle'], TEAMS = ['Blue', 'Orange'], touch = matchMedia('(pointer:coarse)').matches;
+    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+    const btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+    const poster = el('div', { className: 'poster' }), panel = el('div', { className: 'lobby' }); root.append(poster, panel);
+    let peer = null, links = [], hostLink = null, isHost = false, me = 0, code = '', phase = 'menu';       // menu, wait, lobby, play, over
+    let roster = [], bots = true, sim = null, seq = 0, seen = -1, clock = null, lastNet = 0, simT = 0, heard = 0, dead = false;
+    let name = String(Store.get('tdm.name', '')).slice(0, 12), gun = Math.max(0, Math.min(3, Store.get('tdm.gun', 0) | 0)), level = Store.get('tdm.level', 'Normal'); if (!TDM.LEVELS[level]) level = 'Normal';
+    let view = null, raf = 0, last = 0;
+    const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, 12) || 'Player';
+    const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
+    const num = v => Number.isFinite(v) ? v : 0;
+
+    /* ---- menu and lobby ---- */
+    const show = (...kids) => { panel.hidden = !kids.length; panel.replaceChildren(...kids); };
+    const stats = () => { const s = Store.get('tdm.stats', {}); api.hud([['Kills', s.k || 0], ['Wins', s.w || 0], ['Matches', s.n || 0], ['Best kills', s.b || 0]]); };
+    const setGun = i => { gun = i; Store.set('tdm.gun', i); choices(); };
+    const choices = () => api.options([...TDM.GUNS.slice(0, 4).map((g, i) => ({ label: g.name, on: i === gun, run: () => setGun(i) })), ...(phase === 'menu' || isHost ? [{ label: 'Bots: ' + level, run() { const k = Object.keys(TDM.LEVELS); level = k[(k.indexOf(level) + 1) % 3]; Store.set('tdm.level', level); choices(); } }] : [])]);
+    const menu = (msg = '') => {
+      phase = 'menu'; stats(); choices();
+      const who = el('input', { id: 'tdm-name', maxLength: 12, value: name, placeholder: 'Your name', autocomplete: 'off' }), room = el('input', { id: 'tdm-code', maxLength: 5, placeholder: 'Room code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: invited, className: 'code' }), note = el('p', { className: 'note', textContent: msg }); note.setAttribute('role', 'status');
+      room.oninput = () => { room.value = room.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      const keep = () => { name = cleanName(who.value); Store.set('tdm.name', name); }, go = () => { keep(); if (room.value.length !== 5) { note.textContent = 'The code has 5 letters.'; room.focus(); return; } join(room.value); };
+      room.onkeydown = e => { if (e.key === 'Enter') go(); };
+      show(el('strong', { textContent: 'Team deathmatch' }), el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who, btn('Create room', () => { keep(); create(); }, 'main'), el('label', { htmlFor: 'tdm-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), btn('Practice with bots', () => { keep(); practice(); }), note);
+    };
+    const waiting = text => { phase = 'wait'; show(el('strong', { textContent: text }), btn('Cancel', () => leave())); };
+    const lobby = () => {
+      phase = 'lobby'; stats(); choices();
+      const sides = el('div', { className: 'sides' }), mine = roster.find(p => p.id === me)?.team;
+      TEAMS.forEach((t, i) => { const ul = el('ul'), here = roster.filter(p => p.team === i); for (let n = 0; n < 4; n++) { const p = here[n]; if (!p && !bots) continue; const li = el('li', { textContent: p ? p.name + (p.id === me ? ' (you)' : '') : 'Bot' }); if (!p) li.className = 'empty'; ul.append(li); } const join1 = btn(mine === i ? 'Your team' : 'Join ' + t, () => { if (isHost) { swap(me, i); lobby(); sendLobby(); } else send(hostLink, { t: 'team', team: i }); }); join1.disabled = mine === i; sides.append(el('div', { className: i ? 'orange' : 'blue' }, el('b', { textContent: t }), ul, join1)); });
+      const link = location.protocol.startsWith('http') ? location.href.split('#')[0] + '#tdm-' + code : code, copy = btn('Copy invite', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { copy.textContent = 'Share the code'; } });
+      const kids = [el('div', { className: 'row' }, el('strong', { textContent: code, className: 'big' }), copy), sides];
+      if (isHost) { const b = btn(bots ? 'Bots fill both teams' : 'Players only', () => { bots = !bots; lobby(); sendLobby(); }), s = btn('Start match', begin, 'main'); s.disabled = !bots && new Set(roster.map(p => p.team)).size < 2; kids.push(b, s); } else kids.push(el('p', { textContent: 'Waiting for the host to start.' }));
+      kids.push(btn('Leave room', () => leave())); show(...kids);
+    };
+    const swap = (id, team) => { const p = roster.find(q => q.id === id); if (p) p.team = team ? 1 : 0; };
+
+    /* ---- network: the room creator hosts, everyone else connects to them ---- */
+    const online = () => window.Peer ? Promise.resolve() : script('js/vendor/peerjs.min.js');
+    const peerOptions = () => ({ debug: 0, ...(window.KHELAGHOR_PEER || {}) });
+    const shut = () => { const p = peer; peer = null; links = []; hostLink = null; isHost = false; sim = null; seen = -1; roster = []; p?.destroy(); clock?.(); clock = null; close3d(); };
+    const leave = msg => { shut(); code = ''; menu(typeof msg === 'string' ? msg : ''); };
+    const send = (l, m) => { if (l?.open) try { l.send(m); } catch { /* closing */ } };
+    const all = m => { m.q = ++seq; for (const l of links) send(l, m); };
+    const sendLobby = () => all({ t: 'l', r: roster.map(p => [p.id, p.name, p.team]), bots });
+    const create = async (tries = 0) => {
+      shut(); waiting('Opening room'); const mine = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+      try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
+      if (phase !== 'wait') return; const p = peer = new Peer(PREFIX + mine, peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('The room server did not answer. Try again.'); }, 15000);
+      p.on('open', () => { if (peer !== p || isHost) return; clearTimeout(limit); code = mine; isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun }]; startClock(); lobby(); });
+      p.on('connection', l => { if (peer === p) welcome(l); });
+      p.on('disconnected', () => { if (peer === p && !p.destroyed) setTimeout(() => { if (peer === p && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
+      p.on('error', e => { if (peer !== p) return; clearTimeout(limit); if (e.type === 'unavailable-id' && phase === 'wait' && tries < 4) return create(tries + 1); if (phase === 'wait') leave('Could not open a room. Check your internet and try again.'); });
+    };
+    const welcome = l => {                                   // host side: a player knocks
+      l.on('data', m => {
+        if (!isHost || !m || typeof m !== 'object') return; l.heard = performance.now();
+        if (m.t === 'hi' && l.pid === undefined) {
+          const id = [1, 2, 3].find(i => !roster.some(p => p.id === i)), no = phase !== 'lobby' ? 'The match has already started.' : id === undefined ? 'This room is full.' : ''; if (no) { send(l, { t: 'no', why: no }); setTimeout(() => l.close(), 1500); return; }
+          l.pid = id; links.push(l); const n = roster.filter(p => p.team === 0).length; roster.push({ id, name: cleanName(m.name), team: n > roster.length - n ? 1 : 0, gun: 0 }); roster.sort((a, b) => a.id - b.id); send(l, { t: 'ok', id }); sendLobby(); api.sound('point'); lobby();
+        } else if (l.pid === undefined) return;
+        else if (m.t === 'team' && phase === 'lobby') { swap(l.pid, m.team === 1); lobby(); sendLobby(); }
+        else if (m.t === 'i') {
+          const r = roster.find(p => p.id === l.pid), g = Math.max(0, Math.min(3, num(m.g) | 0)); if (r) r.gun = g; const p = sim?.players.find(q => q.id === l.pid && !q.bot); if (!p || m.q < l.q) return; l.q = m.q; p.want = g;
+          p.in = { x: Math.max(-1, Math.min(1, num(m.x))), y: Math.max(-1, Math.min(1, num(m.y))), yaw: num(m.a), pitch: Math.max(-1.3, Math.min(1.3, num(m.b))), f: m.f === 1, ads: m.z === 1, c: m.c === 1, j: num(m.j), r: num(m.r), n: num(m.n), s: m.s === 1 ? 1 : 0, vt: Math.max(sim.time - .4, Math.min(sim.time, num(m.v))) };
+        }
+      });
+      l.on('close', () => drop(l)); l.on('error', () => drop(l));
+    };
+    const drop = l => { if (!links.includes(l)) return; links = links.filter(q => q !== l); try { l.close(); } catch { /* gone */ } roster = roster.filter(p => p.id !== l.pid); sim?.leave(l.pid, bots); if (phase === 'lobby') { lobby(); sendLobby(); } };
+    const join = async c5 => {
+      shut(); waiting('Joining ' + c5); try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
+      if (phase !== 'wait') return; const p = peer = new Peer(peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('Could not reach that room. Try another network, such as Wi-Fi.'); }, 20000);
+      p.on('error', e => { if (peer !== p || phase !== 'wait') return; clearTimeout(limit); leave(e.type === 'peer-unavailable' ? 'No room with that code.' : 'Could not connect. Check your internet and try again.'); });
+      p.on('open', () => {
+        if (peer !== p || hostLink) return; const l = hostLink = p.connect(PREFIX + c5, { serialization: 'json' }); l.on('open', () => l.send({ t: 'hi', name }));
+        l.on('data', m => {
+          if (peer !== p || !m || typeof m !== 'object') return; heard = performance.now();
+          if (m.t === 'no') { clearTimeout(limit); return leave(m.why === 'This room is full.' ? m.why : 'The match has already started.'); }
+          if (m.t === 'ok') { clearTimeout(limit); me = Number(m.id); code = c5; startClock(); return; }
+          if (!(m.q > seen)) return; seen = m.q;             // messages can arrive out of order
+          if (m.t === 'l' && Array.isArray(m.r)) { const next = m.r.slice(0, 4).map(r => ({ id: Number(r[0]), name: cleanName(r[1]), team: r[2] ? 1 : 0 })), same = phase === 'lobby' && bots === !!m.bots && JSON.stringify(next) === JSON.stringify(roster); roster = next; bots = !!m.bots; if (!same) { close3d(); lobby(); } }
+          else if (m.t === 's' && Array.isArray(m.p) && Array.isArray(m.e) && Array.isArray(m.n) && Array.isArray(m.sc)) receive(m);
+        });
+        const gone = () => { if (peer === p && phase !== 'menu') leave('The host left the room.'); }; l.on('close', gone); l.on('error', gone);
+      });
+    };
+    const practice = () => { shut(); isHost = true; me = 0; bots = true; roster = [{ id: 0, name, team: 0, gun }]; startClock(); begin(); };
+    const nameOf = id => id >= 10 ? BOTS[(id - 10) % 8] : roster.find(p => p.id === id)?.name || 'Bot';
+    const begin = () => {
+      if (!isHost) return; const mine = roster.find(p => p.id === 0); if (mine) mine.gun = gun; const people = roster.map(p => ({ id: p.id, team: p.team, gun: p.gun })); let b = 10; if (bots) for (const t of [0, 1]) while (people.filter(p => p.team === t).length < TDM.TEAM) people.push({ id: b++, team: t, bot: true });
+      if (new Set(people.map(p => p.team)).size < 2) return; sim = TDM.create(people, level); const s = sim.snapshot(); all(s); receive(s);
+    };
+    // A worker timer keeps the host running when its tab is in the background.
+    const startClock = () => {
+      clock?.(); simT = performance.now(); lastNet = 0; heard = simT; const plain = () => { const i = setInterval(beat, 16); clock = () => clearInterval(i); };
+      try { const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })), w = new Worker(url); w.onmessage = beat; w.onerror = plain; clock = () => { w.terminate(); URL.revokeObjectURL(url); }; } catch { plain(); }
+    };
+    const beat = () => {
+      const t = performance.now(), i = input();
+      if (isHost) {
+        for (const l of [...links]) if (t - l.heard > 10000) drop(l);
+        if (sim) { const p = sim.players.find(q => q.id === me); if (p) { p.in = i; p.want = gun; } let d = Math.min(.25, (t - simT) / 1000); while (d > 1e-4) { sim.step(Math.min(d, 1 / 60)); d -= 1 / 60; } if (t - lastNet > (sim.over ? 500 : 50)) { lastNet = t; const s = JSON.parse(JSON.stringify(sim.snapshot())); all(s); receive(s); } }
+        else if (t - lastNet > 1500) { lastNet = t; sendLobby(); }
+      } else if (hostLink) {
+        if (t - heard > 10000) return leave('Connection to the room was lost.'); const r3 = n => Math.round(n * 1000) / 1000;
+        if (t - lastNet > (phase === 'play' ? 33 : 1000)) { lastNet = t; send(hostLink, { t: 'i', q: ++seq, x: r3(i.x), y: r3(i.y), a: r3(i.yaw), b: r3(i.pitch), f: +!!i.f, z: +!!i.ads, c: +!!i.c, j: i.j, r: i.r, n: i.n, s: i.s, v: r3(i.vt), g: gun }); }
+      }
+      simT = t;
+    };
+
+    /* ---- the match on this screen ---- */
+    let shell = null, ui = {}, buf = [], offset = null, lastEv = 0, mine = null, body = null, life = -1, counted = false, feed = [], pops = [], state = 0;
+    let yaw = 0, pitch = 0, kick = 0, zoom = 0, dist = 2.3, drift = [0, 0, 0], ammo = 0, cool = 0, stepT = 0, hurtAt = -9, shotAt = -9, hitAt = -9, hitHead = false, hurtFrom = 0, locked = false, menuOpen = false;
+    const ctl = { keys: {}, fire: false, ads: false, crouch: false, j: 0, r: 0, n: 0, s: 0, stick: null, looks: new Map() };
+    const calm = () => { ctl.keys = {}; ctl.fire = false; ctl.stick = null; ctl.looks.clear(); ui.knob && (ui.knob.style.transform = ''); };
+    const now = () => performance.now() / 1000, shownTime = () => offset === null ? 0 : now() + offset - .1;
+    const playing = () => phase === 'play' && mine && mine[10] & 1;
+    const input = () => {
+      let x = (ctl.keys.right ? 1 : 0) - (ctl.keys.left ? 1 : 0), y = (ctl.keys.up ? 1 : 0) - (ctl.keys.down ? 1 : 0); if (ctl.stick) { x = ctl.stick.x; y = ctl.stick.y; }
+      const on = playing() && !menuOpen; return { x: on ? x : 0, y: on ? y : 0, yaw, pitch: Math.max(-1.3, Math.min(1.3, pitch + kick)), f: on && ctl.fire, ads: ctl.ads, c: ctl.crouch, j: ctl.j, r: ctl.r, n: ctl.n, s: ctl.s, vt: shownTime() };
+    };
+    const ICON = { fire: '<path d="M12 3l3 5v9H9V8z M9 19h6v2H9z"/>', ads: '<path d="M11 1h2v5h-2zM11 18h2v5h-2zM1 11h5v2H1zM18 11h5v2h-5z"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5"/>', jump: '<path d="M12 3l7 8h-4v5H9v-5H5zM6 18h12v3H6z"/>', crouch: '<path d="M12 21l-7-8h4V8h6v5h4zM6 3h12v3H6z"/>', reload: '<path d="M12 4a8 8 0 1 1-7.7 5.800l2.9.800A5 5 0 1 0 12 7v3L7 5.5 12 1z"/>', nade: '<path d="M10 2h5l4 5-1.6 1.200L15 5.500V8a7 7 0 1 1-5 0z"/>', swap: '<path d="M7 3v4h12v3H7v4L1 8.500zM17 21v-4H5v-3h12v-4l6 5.500z"/>', menu: '<path d="M3 5h18v3H3zM3 10.500h18v3H3zM3 16h18v3H3z"/>' };
+    const svg = k => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[k]}</svg>`;
+    const hold = (k, label, down, up) => { const b = el('button', { type: 'button', className: 'pad ' + k, innerHTML: svg(k) }); b.setAttribute('aria-label', label); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); down(); if (k === 'fire' || k === 'ads') { ctl.looks.set(e.pointerId, [e.clientX, e.clientY]); b.setPointerCapture(e.pointerId); } }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, e => { b.classList.remove('on'); ctl.looks.delete(e.pointerId); up?.(); }); return b; };
+    const act = { jump: () => { ctl.j++; }, reload: () => { ctl.r++; }, nade: () => { ctl.n++; }, swap: () => { ctl.s = ctl.s ? 0 : 1; ctl.ads = false; }, ads: () => { ctl.ads = !ctl.ads; }, crouch: () => { ctl.crouch = !ctl.crouch; } };
+    const open3d = () => {
+      if (shell) return; calm(); buf = []; offset = null; lastEv = 0; mine = null; life = -1; counted = false; feed = []; pops = []; menuOpen = false; ctl.ads = ctl.crouch = false; ctl.s = 0; body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, j: ctl.j };
+      const d = c => el('div', { className: c }); ui = { score: d('score'), feed: d('feed'), cross: d('cross'), scope: d('scope'), hit: d('hit'), hurt: d('hurt'), dir: d('dir'), hp: d('hp'), ammo: d('ammo'), mid: d('mid'), knob: d('knob'), stick: d('stick'), map: el('canvas', { width: 180, height: 120, className: 'map' }), tip: d('tip') };
+      ui.cross.append(el('i'), el('i'), el('i'), el('i')); ui.stick.append(ui.knob); ui.hp.append(el('span'), el('i'));
+      shell = el('div', { className: 'tdm' + (touch ? ' touch' : '') }); shell.append(view.canvas, ui.scope, ui.hurt, ui.dir, ui.cross, ui.hit, ui.map, ui.score, ui.feed, ui.hp, ui.ammo, ui.tip);
+      if (touch) shell.append(ui.stick, hold('fire', 'Fire', () => { ctl.fire = true; }, () => { ctl.fire = false; }), hold('ads', 'Aim', act.ads), hold('jump', 'Jump', act.jump), hold('crouch', 'Crouch', act.crouch), hold('reload', 'Reload', act.reload), hold('nade', 'Grenade', act.nade), hold('swap', 'Switch weapon', act.swap));
+      const m = el('button', { type: 'button', className: 'pad menu', innerHTML: svg('menu'), onclick: () => pause() }); m.setAttribute('aria-label', 'Menu'); shell.append(m, ui.mid); document.body.append(shell); document.body.classList.add('locked'); document.activeElement?.blur?.();
+      ui.tip.textContent = touch ? innerHeight > innerWidth ? 'Turn your phone sideways for a wider view' : 'Left thumb moves, right thumb looks' : 'WASD move, mouse aim, right click scope, R reload, G grenade, C crouch, Q switch'; setTimeout(() => { ui.tip.textContent = ''; }, 6000);
+      sizer.observe(shell); view.size(shell.clientWidth, shell.clientHeight); listen(true); cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); if (!touch) grab();
+    };
+    const close3d = () => { if (!shell) return; listen(false); sizer.disconnect(); if (document.pointerLockElement) document.exitPointerLock(); shell.remove(); shell = null; ui = {}; document.body.classList.remove('locked'); cancelAnimationFrame(raf); raf = 0; if (view) { poster.append(view.canvas); fit(); posterLoop(); } };
+    const sizer = new ResizeObserver(() => { if (shell && view) view.size(shell.clientWidth, shell.clientHeight); });
+    const grab = () => { try { const p = view.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* the mouse still works without a lock */ } };
+    const pause = () => { if (phase !== 'play') return; menuOpen = true; calm(); if (document.pointerLockElement) document.exitPointerLock(); card(); };
+    const card = () => {                                    // respawn, menu and result cards
+      const old = state; state = phase === 'over' ? 3 : menuOpen ? 2 : mine && !(mine[10] & 1) ? 1 : 0; ui.mid.hidden = !state; if (!state) { ui.mid.replaceChildren(); return; }
+      if (state === 1 && old === 1 && ui.mid.firstChild) { const t = ui.mid.querySelector('.count'); if (t) t.textContent = 'Back in ' + Math.max(1, Math.ceil(mine[13])); return; }
+      if (state === old && ui.mid.firstChild) return;         // keep the same buttons under the finger
+      const guns = () => el('div', { className: 'guns' }, ...TDM.GUNS.slice(0, 4).map((g, i) => { const b = btn(g.name, () => { setGun(i); for (const q of b.parentNode.children) q.setAttribute('aria-pressed', q === b); }); b.setAttribute('aria-pressed', i === gun); return b; }));
+      if (state === 1) ui.mid.replaceChildren(el('strong', { textContent: 'You were knocked out' }), el('span', { className: 'count', textContent: 'Back in ' + Math.max(1, Math.ceil(mine[13])) }), guns());
+      else if (state === 2) ui.mid.replaceChildren(el('strong', { textContent: 'Menu' }), el('span', { textContent: 'The match keeps going. A new weapon comes with your next life.' }), guns(), btn('Continue', () => { menuOpen = false; card(); if (!touch) grab(); }, 'main'), btn('Leave match', () => leave()));
+      else {
+        const s = buf[buf.length - 1], team = mine ? mine[1] : 0, tb = el('div', { className: 'sides' }); for (const t of [0, 1]) tb.append(el('div', { className: t ? 'orange' : 'blue' }, el('b', { textContent: `${TEAMS[t]} ${s.sc[t]}` }), el('table', {}, ...s.p.filter(p => p[1] === t).sort((a, b) => b[11] - a[11]).map(p => { const r = el('tr', { className: p[0] === me ? 'me' : '' }, el('td', { textContent: nameOf(p[0]) }), el('td', { textContent: `${p[11]} / ${p[12]}` })); return r; }))));
+        const b = [el('strong', { textContent: s.win < 0 ? 'Draw' : s.win === team ? 'Your team wins!' : TEAMS[s.win] + ' team wins' }), tb]; if (isHost && !code) b.push(btn('Play again', () => { phase = 'wait'; close3d(); begin(); }, 'main'), btn('Exit', () => leave())); else if (isHost) b.push(btn('Back to room', () => { sim = null; close3d(); sendLobby(); lobby(); }, 'main')); else b.push(el('span', { textContent: 'The host can start again.' }), btn('Leave room', () => leave())); ui.mid.replaceChildren(...b);
+      }
+    };
+    const receive = s => {
+      if (phase !== 'play' && phase !== 'over' || phase === 'over' && !s.over) { if (!view) { if (failed) leave('This device could not start 3D graphics.'); return; } close3d(); phase = 'play'; show(); api.played(); open3d(); }
+      const off = s.T - now(); if (offset === null || Math.abs(off - offset) > .5) offset = off; else offset += (off - offset) * (off > offset ? .2 : .03);
+      const was = mine; buf.push(s); while (buf.length > 24) buf.shift(); mine = s.p.find(p => p[0] === me) || null;
+      if (mine) {
+        if (mine[15] !== life) { life = mine[15]; Object.assign(body, { x: mine[2], y: mine[3], z: mine[4], vx: 0, vy: 0, vz: 0, ground: true, crouch: false, j: ctl.j }); yaw = mine[5]; pitch = kick = 0; ctl.ads = ctl.crouch = false; ctl.s = 0; ammo = mine[9]; drift = [0, 0, 0]; }
+        if (now() - shotAt > .35 || mine[10] & 32 || mine[9] < ammo - 6) ammo = mine[9]; if (was && was[8] !== mine[8]) ammo = mine[9];
+        if (was && was[10] & 32 && !(mine[10] & 32)) { ammo = mine[9]; noise('click', 0); }
+      }
+      for (const e of s.e) if (e[0] > lastEv) { lastEv = e[0]; happened(e, s); }
+      ui.score.replaceChildren(el('b', { textContent: s.sc[0], className: 'blue' }), el('span', { textContent: `${Math.floor(s.left / 60)}:${String(s.left % 60).padStart(2, '0')}` }), el('b', { textContent: s.sc[1], className: 'orange' }));
+      if (s.over && phase === 'play') { phase = 'over'; calm(); if (document.pointerLockElement) document.exitPointerLock(); if (!counted && mine) { counted = true; const st = { ...Store.get('tdm.stats', {}) }; st.n = (st.n || 0) + 1; st.k = (st.k || 0) + mine[11]; if (s.win === mine[1]) st.w = (st.w || 0) + 1; st.b = Math.max(st.b || 0, mine[11]); Store.set('tdm.stats', st); stats(); } api.sound(mine && s.win === mine[1] ? 'win' : 'lose'); state = 0; }
+      card();
+    };
+    const happened = (e, s) => {
+      const [, k, a, b, c, d] = e, find = id => s.p.find(p => p[0] === id), far = p => p ? Math.hypot(p[2] - body.x, p[4] - body.z) : 30;
+      if (k === 's') { if (a !== me) { view.fire(a, b, e.slice(4, -1).length % 3 ? e.slice(4) : e.slice(4, -1), null); noise('shot', far(find(a)), b); } }
+      else if (k === 'h') { const v = find(b), top = v && v[3] + (v[10] & 2 ? .9 : 1.25); if (v && b !== me) view.puff(v[2], top + (d ? .35 : 0), v[4], d); if (a === me && b !== me) { hitAt = now(); hitHead = !!d; noise('hit', d ? 1 : 0); } if (b === me) { hurtAt = now(); const from = find(a); if (from) hurtFrom = Math.atan2(-(from[2] - body.x), -(from[4] - body.z)); noise('hurt', 0); } }
+      else if (k === 'k') { const g = c === 5 ? 'Grenade' : TDM.GUNS[c]?.name || ''; feed.push([now(), a, b, g, d, find(a)?.[1], find(b)?.[1]]); if (feed.length > 5) feed.shift(); drawFeed(); if (a === me && b !== me) { pops = [now(), nameOf(b), d]; api.sound('point'); } }
+      else if (k === 'g') { view.blast(a, b, c); noise('boom', Math.hypot(a - body.x, c - body.z)); }
+    };
+    const drawFeed = () => { feed = feed.filter(f => now() - f[0] < 5); ui.feed.replaceChildren(...feed.map(([, a, b, g, h, ta, tb]) => el('p', { className: a === me || b === me ? 'me' : '' }, el('b', { textContent: nameOf(a), className: ta ? 'orange' : 'blue' }), ` ${g}${h ? ', headshot' : ''} `, el('b', { textContent: nameOf(b), className: tb ? 'orange' : 'blue' })))); };
+
+    /* ---- sound, made on the spot ---- */
+    let hiss = null;
+    const noise = (kind, d, g = 0) => {
+      const ac = api.audio(); if (!ac) return; try {
+        if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate * .8, ac.sampleRate); const x = hiss.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; }
+        const t = ac.currentTime, burst = (len, vol, cut, rate = 1) => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = hiss; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.setValueAtTime(cut, t); f.frequency.exponentialRampToValueAtTime(cut * .18, t + len); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(f).connect(v).connect(ac.destination); s.start(t, Math.random() * .2); s.stop(t + len); }, thud = (f0, f1, len, vol, type = 'sine') => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len); };
+        const near = 1 / (1 + d * d / 90);
+        if (kind === 'shot') { const [len, vol, cut, low] = [[.17, .3, 5200, 150], [.12, .22, 6800, 190], [.34, .42, 3400, 95], [.5, .46, 4200, 85], [.14, .24, 5600, 180]][g] || [.15, .25, 5000, 150]; burst(len * (1 + d / 60), vol * near, cut * (.35 + .65 * near)); thud(low, 45, len * .7, vol * near * .9); }
+        else if (kind === 'boom') { burst(.75, .6 * near + .04, 1800); thud(90, 28, .6, .7 * near); } else if (kind === 'hit') thud(d ? 1500 : 950, d ? 1900 : 800, .07, .13, 'triangle'); else if (kind === 'hurt') { burst(.12, .16, 900); } else if (kind === 'click') { burst(.05, .14, 5000); thud(700, 300, .05, .05, 'square'); } else if (kind === 'step') burst(.07, .035, 900, .7);
+      } catch { /* no audio here */ }
+    };
+
+    /* ---- every frame ---- */
+    const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+    const frame = ms => {
+      raf = requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)); last = ms; if (!shell || !buf.length) return;
+      const t = shownTime(), i = input(); let a = buf[0], b = buf[buf.length - 1]; for (let n = buf.length - 1; n > 0; n--) if (buf[n - 1].T <= t) { a = buf[n - 1]; b = buf[n]; break; } const k = b.T > a.T ? Math.max(0, Math.min(1.25, (t - a.T) / (b.T - a.T))) : 1;
+      const alive = mine && mine[10] & 1, g = mine ? mine[8] : 0, w = TDM.GUNS[g], loading = mine && mine[10] & 32, team = mine ? mine[1] : 0;
+      if (alive && phase === 'play') {                       // move at once, then drift towards what the host says
+        TDM.move(body, { ...i, ads: ctl.ads && !loading }, dt); const lag = isHost ? 0 : .09, ex = mine[2] + body.vx * lag - body.x, ey = mine[3] - body.y, ez = mine[4] + body.vz * lag - body.z, far = Math.hypot(ex, ez), pull = far > 2.5 || Math.abs(ey) > 2 ? 1 : far > .25 ? Math.min(1, dt * 5) : Math.min(1, dt * 1.5); body.x += ex * pull; body.z += ez * pull; if (Math.abs(ey) > .5 || pull === 1) body.y += ey * pull;
+        cool -= dt; const slot = ctl.s ? 4 : null, right = slot === null ? g !== 4 : g === 4;
+        if (i.f && cool <= 0 && ammo > 0 && !loading && right) {   // show my own shot straight away
+          cool = w.wait; ammo--; shotAt = now(); const from = TDM.shoulder(body, yaw), sp = ctl.ads ? w.spread * .25 : w.spread, ends = []; for (let n = 0; n < w.n; n++) { const r = Math.random() * (g === 2 ? w.spread : g === 3 && ctl.ads ? 0 : sp), q = Math.random() * 6.28, d = TDM.dirOf(yaw + Math.cos(q) * r, i.pitch + Math.sin(q) * r), l = TDM.ray(from, d, 90); ends.push(from[0] + d[0] * l, from[1] + d[1] * l, from[2] + d[2] * l); }
+          view.fire(me, g, ends, null); noise('shot', 0, g); kick += w.kick * (ctl.ads ? .75 : 1) * (ctl.crouch ? .7 : 1); yaw += (Math.random() - .5) * w.kick * .7;
+        }
+        const sp = Math.hypot(body.vx, body.vz); if (body.ground && sp > 1.5) { stepT += dt * sp; if (stepT > 2.3) { stepT = 0; noise('step', 0); } }
+      }
+      const settle = kick * Math.min(1, dt * 7); kick -= settle; if (i.f) pitch += settle * .3; pitch = Math.max(-1.25, Math.min(1.25, pitch));
+      if (touch && alive && ctl.looks.size) { /* slowed turning near an enemy is applied in look() */ }
+      const list = b.p.map(p => { const o = a.p.find(q => q[0] === p[0]), own = p[0] === me && alive, same = o && o[15] === p[15], m = (n, k1 = k) => same ? o[n] + (p[n] - o[n]) * k1 : p[n], f = p[10], s = { id: p[0], team: p[1], x: m(2), y: m(3), z: m(4), yaw: same ? turnTo(o[5], p[5], k) : p[5], pitch: m(6), gun: p[8], alive: !!(f & 1), crouch: !!(f & 2), ads: !!(f & 4), ground: !!(f & 16), loading: !!(f & 32), name: nameOf(p[0]), friend: p[1] === team && p[0] !== me }; if (own) Object.assign(s, { x: body.x, y: body.y, z: body.z, yaw, pitch: i.pitch, crouch: body.crouch, ground: body.ground, ads: ctl.ads }); return s; });
+      seenFoes = list.filter(s => s.alive && s.team !== team);
+      const self = list.find(s => s.id === me), scoped = ctl.ads && alive && !loading && phase === 'play'; zoom += ((scoped ? 1 : 0) - zoom) * Math.min(1, dt * 14); const sniper = g === 3 && zoom > .75 && scoped;
+      if (self && (alive || phase === 'over')) { const p = { x: self.x, y: self.y, z: self.z, crouch: self.crouch }, o = TDM.shoulder(p, yaw), dir = TDM.dirOf(yaw, i.pitch), want = 2.35 - zoom * 1.35, room = TDM.ray(o, dir.map(v => -v), want + .3) - .25, to = Math.max(.05, Math.min(want, room)); dist = to < dist ? to : dist + (to - dist) * Math.min(1, dt * 8); if (g === 3 && zoom > .75) dist = .05; self.hide = dist < .75; const sy = drift[1] += (o[1] - drift[1]) * (Math.abs(o[1] - drift[1]) > 1.5 ? 1 : Math.min(1, dt * 16)); view.look([o[0] - dir[0] * dist, Math.max(.15, sy - dir[1] * dist), o[2] - dir[2] * dist], yaw, i.pitch, 68 + (w.zoom - 68) * zoom); }
+      else if (self) { const o = [self.x, self.y + 1.6, self.z], dir = TDM.dirOf(yaw, -.45), l = Math.max(.6, Math.min(4.2, TDM.ray(o, dir.map(v => -v), 4.5) - .3)); view.look(o.map((v, n) => v - dir[n] * l), yaw, -.45, 68); }
+      view.draw(list, b.n, dt);
+
+      ui.scope.hidden = !sniper; ui.cross.hidden = !alive || sniper || phase !== 'play'; const gap = 5 + (g === 2 ? 16 : 0) + Math.min(16, kick * 260) + (Math.hypot(body.vx, body.vz) > 1 ? 4 : 0) - zoom * 3; ui.cross.style.setProperty('--g', gap.toFixed(1) + 'px'); const T1 = now(); ui.hit.className = 'hit' + (T1 - hitAt < .16 ? ' on' : '') + (hitHead ? ' head' : ''); ui.hurt.style.opacity = Math.max(0, .75 - (T1 - hurtAt) * 1.5, alive && mine[7] < 35 ? .35 : 0); ui.dir.style.opacity = Math.max(0, 1 - (T1 - hurtAt)); ui.dir.style.transform = `translate(-50%,-50%) rotate(${yaw - hurtFrom}rad)`;
+      if (mine) { ui.hp.firstChild.textContent = mine[7]; ui.hp.lastChild.style.setProperty('--v', mine[7] + '%'); ui.hp.classList.toggle('low', mine[7] < 35); ui.hp.classList.toggle('shield', !!(mine[10] & 8)); const text = `${w.name}|${loading ? 'Reloading' : ammo + ' / ' + w.mag}|${mine[14]}`; if (ui.ammo.dataset.v !== text) { ui.ammo.dataset.v = text; const [n, m, q] = text.split('|'); ui.ammo.replaceChildren(el('span', { textContent: n }), el('b', { textContent: m }), el('span', { textContent: q + (q === '1' ? ' grenade' : ' grenades') })); } }
+      if (pops.length && T1 - pops[0] < 1.8) ui.tip.textContent = (pops[2] ? 'Headshot on ' : 'You beat ') + pops[1]; else if (pops.length) { pops = []; ui.tip.textContent = ''; } if (feed.length && T1 - feed[0][0] > 5) drawFeed(); if (state === 1) card();
+      for (const [q, on] of [['ads', ctl.ads], ['crouch', ctl.crouch]]) shell.querySelector('.pad.' + q)?.classList.toggle('held', on); radar(list, team);
+    };
+    let seenFoes = [];
+    const radar = (list, team) => {
+      const c = ui.map.getContext('2d'), s = 3; c.clearRect(0, 0, 180, 120); c.fillStyle = 'rgba(16,18,24,.62)'; c.fillRect(0, 0, 180, 120); c.fillStyle = 'rgba(255,255,255,.3)'; for (const b of TDM.BOXES) if (b.k !== 'edge') c.fillRect((b.x0 + 30) * s, (b.z0 + 20) * s, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s);
+      const fired = new Set((buf[buf.length - 1]?.e || []).filter(e => e[1] === 's').map(e => e[2]));
+      for (const p of list) { if (!p.alive || p.team !== team && !fired.has(p.id)) continue; const x = (p.x + 30) * s, y = (p.z + 20) * s; c.save(); c.translate(x, y); c.rotate(-p.yaw); c.fillStyle = p.id === me ? '#fff' : p.team !== team ? '#ff4a3d' : team ? '#ffa24d' : '#6db7ff'; c.beginPath(); c.moveTo(0, -7); c.lineTo(4.5, 5); c.lineTo(-4.5, 5); c.fill(); c.restore(); }
+    };
+
+    /* ---- controls ---- */
+    const look = (dx, dy, k) => {
+      if (phase !== 'play' || menuOpen) return; let s = k * (1 - zoom * (mine?.[8] === 3 ? .78 : .4));
+      if (touch) { const o = TDM.shoulder(body, yaw); for (const f of seenFoes) { const x = f.x - o[0], z = f.z - o[2], d = Math.hypot(x, z), off = Math.abs(Math.atan2(Math.sin(Math.atan2(-x, -z) - yaw), Math.cos(Math.atan2(-x, -z) - yaw))); if (off < .05 + .5 / d && d < 40 && TDM.clearLine(o, [f.x, f.y + 1.2, f.z])) { s *= .55; break; } } }   // steadier aim on a phone
+      yaw -= dx * s; pitch = Math.max(-1.25, Math.min(1.25, pitch - dy * s * .9));
+    };
+    const KEY = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+    const on = {
+      keydown(e) { if (e.target.closest?.('.mid button') && ['Enter', 'Space'].includes(e.code)) return; if (e.code === 'Escape') { if (!menuOpen) pause(); return; } if (KEY[e.code]) ctl.keys[KEY[e.code]] = true; else if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } else if (e.code === 'Space') act.jump(); else if (e.code === 'KeyR') act.reload(); else if (e.code === 'KeyG') act.nade(); else if (e.code === 'KeyC') act.crouch(); else if (e.code === 'KeyQ') act.swap(); else if (e.code === 'Digit1') ctl.s = 0; else if (e.code === 'Digit2') ctl.s = 1; else return; e.preventDefault(); e.stopPropagation(); },
+      keyup(e) { if (KEY[e.code]) ctl.keys[KEY[e.code]] = false; e.stopPropagation(); },
+      mousemove(e) { if (!touch && (document.pointerLockElement || !locked)) look(e.movementX, e.movementY, .0022); },
+      pointerdown(e) {
+        if (e.target.closest('.mid,.pad')) return; e.preventDefault(); if (e.pointerType === 'mouse') { if (!document.pointerLockElement && !menuOpen && phase === 'play') grab(); if (e.button === 0) ctl.fire = true; if (e.button === 2) ctl.ads = true; return; }
+        const r = shell.getBoundingClientRect(); if (e.clientX < r.width * .42 && !ctl.stick) { ctl.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }; Object.assign(ui.stick.style, { left: e.clientX + 'px', top: e.clientY + 'px', bottom: 'auto' }); ui.stick.classList.add('on'); } else ctl.looks.set(e.pointerId, [e.clientX, e.clientY]);
+      },
+      pointermove(e) {
+        if (e.pointerType === 'mouse') return; const s = ctl.stick; if (s?.id === e.pointerId) { const dx = e.clientX - s.ox, dy = e.clientY - s.oy, l = Math.hypot(dx, dy), m = Math.max(46, l); s.x = l > 8 ? dx / m : 0; s.y = l > 8 ? -dy / m : 0; ui.knob.style.transform = `translate(${dx / m * 44}px,${dy / m * 44}px)`; return; }
+        const p = ctl.looks.get(e.pointerId); if (p) { look(e.clientX - p[0], e.clientY - p[1], .0062); p[0] = e.clientX; p[1] = e.clientY; }
+      },
+      pointerup(e) { if (e.pointerType === 'mouse') { if (e.button === 0) ctl.fire = false; if (e.button === 2) ctl.ads = false; return; } if (ctl.stick?.id === e.pointerId) { ctl.stick = null; ui.knob.style.transform = ''; ui.stick.classList.remove('on'); ui.stick.removeAttribute('style'); } ctl.looks.delete(e.pointerId); },
+      wheel(e) { if (!e.target.closest?.('.mid')) { e.preventDefault(); if (Math.abs(e.deltaY) > 20) ctl.s = e.deltaY > 0 ? 1 : 0; } }, contextmenu(e) { e.preventDefault(); }, touchmove(e) { if (!e.target.closest?.('.mid')) e.preventDefault(); }, touchstart(e) { if (!e.target.closest?.('.mid,.menu')) e.preventDefault(); },
+      pointerlockchange() { const had = locked; locked = !!document.pointerLockElement; if (had && !locked && phase === 'play' && !menuOpen) pause(); }
+    };
+    on.pointercancel = on.pointerup;
+    const listen = yes => { const f = yes ? 'addEventListener' : 'removeEventListener'; for (const k of ['keydown', 'keyup']) window[f](k, on[k], true); document[f]('pointerlockchange', on.pointerlockchange); if (shell) for (const k of ['mousemove', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'contextmenu', 'touchmove', 'touchstart']) shell[f](k, on[k], { passive: false }); };
+
+    /* ---- the slow camera flight behind the menu ---- */
+    let failed = false; const fit = () => view?.size(poster.clientWidth, poster.clientHeight), watch = new ResizeObserver(() => { if (!shell) fit(); });
+    const cast = [0, 1, 2, 3].map(i => ({ id: 90 + i, team: i % 2, x: [-7.6, -6.2, -8.8, -5.4][i], y: 0, z: [-.6, .8, 1.3, 2.2][i], yaw: Math.PI + [.3, -.2, .5, -.5][i], pitch: 0, gun: i, alive: true, crouch: i === 3, ads: i === 1, ground: true }));
+    const posterLoop = () => { cancelAnimationFrame(raf); last = 0; const go = ms => { if (shell || dead) return; raf = requestAnimationFrame(go); if (ms - last < 40) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; const a = Math.sin(ms / 9000) * .5; cast[0].gun = gun; view.look([-7 + Math.sin(a) * 4.4, 1.55, 1 + Math.cos(a) * 4.4], a, -.02, 50); view.draw(cast, [], dt); }; raf = requestAnimationFrame(go); };
+    const load = async () => { try { if (!window.THREE) await script('js/vendor/three.min.js'); if (dead) return; view = createTDMView(); poster.append(view.canvas); fit(); watch.observe(poster); if (!shell) posterLoop(); } catch (e) { console.error(e); failed = true; if (!dead) menu('This device could not start 3D graphics.'); } };
+
+    const invited = (/^#tdm-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => shut(); addEventListener('pagehide', bye); menu(); load();
+    return { pause: calm, destroy() { shut(); dead = true; removeEventListener('pagehide', bye); watch.disconnect(); cancelAnimationFrame(raf); view?.dispose(); view = null; } };
+  }
+});
