@@ -133,19 +133,25 @@ function createTDMView(world) {
     const feet = {}; for (const k of ['L', 'R']) feet[k] = { p: B[k + ' Foot'].p.clone(), q: B[k + ' Foot'].q.clone() };
     hip.p.y -= drop1 - q.air * .05; const pel = B.Pelvis; fig.fk(pel); const still = 1 - q.go, wob = B.Pelvis.q.clone().multiply(B.Pelvis.rq.clone().invert());
     root.position.set(s.x, s.y, s.z); root.rotation.set(0, s.yaw, 0, 'YXZ'); const f = q.fall ? Math.min(1, q.fall / .62) : 0, down = f * f * (3 - 2 * f); if (down) { root.rotation.x = down * 1.5; root.rotation.z = down * .25 * q.side; root.position.y += down * .13; }
-    const lean = -.12 - q.low * .3 - q.go * run * .12 + s.pitch * .5 + down * .5, chest = dq(lean, -.42 + q.load * .1, s.ads ? -.03 : 0), head = dq(s.pitch * .85 - .05 + down * .4, s.ads ? -.04 : 0, s.ads ? -.16 : -.03);
+    const lean = -.12 - q.low * .3 - q.go * run * .12 + s.pitch * .5 + down * .5, dizzy = s.stun ? performance.now() / 170 : 0, chest = s.fists ? dq(lean * .8 - (s.stun ? .22 : 0), Math.sin((s.punch || 0) * Math.PI) * .5, dizzy ? Math.sin(dizzy) * .1 : 0) : dq(lean, -.42 + q.load * .1, s.ads ? -.03 : 0), head = dq(s.pitch * .85 - .05 + down * .4 - (dizzy ? .3 - Math.cos(dizzy) * .14 : 0), s.ads ? -.04 : 0, dizzy ? Math.sin(dizzy) * .3 : s.ads ? -.16 : -.03);
     ['Spine', 'Spine1', 'Spine2'].forEach((n, i) => fig.setD(B[n], wob.clone().slerp(chest, (i + 1) / 3))); fig.setD(B.Neck, chest.clone().slerp(head, .55)); fig.setD(B.Head, head);
     for (const k of ['L', 'R']) { fig.setD(B[k + ' Clavicle'], chest.clone().multiply(dq(0, k === 'L' ? -.16 : .05, k === 'R' ? .06 : -.02))); fig.fk(B[k + ' UpperArm']); }
+    if (m.gun.visible = !s.fists) {
     const sh = B['R UpperArm'].p, aim = dq(s.pitch - q.load * .45 + q.kick * .02 + down * .9, q.load * .35, q.load * .3), pistol = s.gun === 4, off = V(pistol ? -.13 : -.055, s.ads ? .085 : .045, pistol ? -.46 : -.285 + q.kick * .045).applyQuaternion(aim);
     if (m.gun.geometry !== GUN[s.gun]) m.gun.geometry = GUN[s.gun]; m.gun.position.copy(sh).add(off); m.gun.quaternion.copy(aim); m.gun.updateMatrix();
     const inGun = (x, y, z) => V(x, y, z).applyMatrix4(m.gun.matrix), way = (x, y, z) => V(x, y, z).normalize().applyQuaternion(aim), g = FORE[s.gun], bob = q.load * Math.sin(performance.now() / 110) * .05;
     const rf = way(-.22, .28, -.93), rt = way(-.1, .95, .3), lf = pistol ? way(.5, .3, -.8) : way(.62, .45, -.64), lt = pistol ? way(0, .9, .3) : way(-.55, .35, -.75);
     fig.reach(fig.seg.arm.R, inGun(.012, -.075, .075).addScaledVector(rf, -.085), V(.42, -1, .2)); fig.hand('R', rf, rt); fig.reach(fig.seg.arm.L, inGun(g[0] - .012, g[1] - .035 - q.load * .1 + bob, g[2] + q.load * .13).addScaledVector(lf, -.085), V(-.55, -1, -.05)); fig.hand('L', lf, lt);
+    q.muzzle.set(0, .035, MUZZLE[s.gun]).applyMatrix4(m.gun.matrix);
+    } else {                                               // bare hands: arms swing from the running clip, fists come up to punch
+      const P = s.punch || 0, out = P ? Math.sin(Math.min(1, P * 1.25) * Math.PI) : 0, up = Math.min(1, out * 2.2); for (const k of ['L', 'R']) for (const n of ['UpperArm', 'Forearm', 'Hand']) fig.fk(B[`${k} ${n}`]);
+      if (up > .02) { const a = V(.24 - out * .16, 1.12 + out * .24, -.24 - out * .5), b = V(-.2, 1.22, -.3), h = B['R Hand'].p.clone().lerp(a.setY(a.y - drop1 * .3), up), l = B['L Hand'].p.clone().lerp(b, up); fig.reach(fig.seg.arm.R, h, V(.8, -1, .3)); fig.hand('R', V(-.1, .05, -1).normalize(), V(-.35, .93, .1).normalize()); fig.reach(fig.seg.arm.L, l, V(-.8, -1, .2)); fig.hand('L', V(.25, .75, -.6).normalize(), V(.7, .4, .5).normalize()); }
+    }
     for (const k of ['L', 'R']) {
       const sd = k === 'L' ? -1 : 1, rest = V(sd * (.13 + q.low * .03), feet[k].p.y, k === 'L' ? -.17 - q.low * .16 : .13 + q.low * .22), p = feet[k].p.clone().lerp(rest, still); if (q.low > .3 && k === 'R') p.y += .05 * q.low * still; p.y += q.air * (k === 'L' ? .3 : .12); p.z += q.air * (k === 'L' ? -.12 : .2);
       fig.fk(B[k + ' Thigh']); fig.reach(fig.seg.leg[k], p, V(sd * (.18 + q.low * .22), .15, -1).applyQuaternion(turn)); const flat = dq(q.low * (k === 'R' ? .75 : 0) * still, sd * -.18, 0).multiply(B[k + ' Foot'].rq); fig.setQ(B[k + ' Foot'], feet[k].q.slerp(flat, still)); fig.fk(B[k + ' Toe0']);
     }
-    fig.write(); q.muzzle.set(0, .035, MUZZLE[s.gun]).applyMatrix4(m.gun.matrix); q.flash -= dt; m.flash.visible = q.flash > 0; if (m.flash.visible) m.flash.position.copy(q.muzzle); root.updateMatrixWorld(); q.muzzle.applyMatrix4(root.matrixWorld);
+    fig.write(); q.flash -= dt; m.flash.visible = q.flash > 0; if (m.flash.visible) m.flash.position.copy(q.muzzle); root.updateMatrixWorld(); q.muzzle.applyMatrix4(root.matrixWorld);
   };
   const drop = q => { q.fig.dispose(); scene.remove(q.root, q.shade); if (q.tag) scene.remove(q.tag); };
 

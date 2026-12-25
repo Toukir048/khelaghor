@@ -4,7 +4,7 @@ Nine browser games in plain HTML, CSS and JavaScript. No build step.
 
 - Highway rush, a 3D car game with coins and a garage
 - Container yard TDM, a 3D third-person team deathmatch: 4 v 4, up to 4 players online with room codes, bots fill the rest
-- Lukochuri, a 3D prop hunt hide and seek for 2 to 6 players online, with three maps and bots
+- Lukochuri, a 3D hide and seek for 2 to 6 players online: hiders become things and have two lives, seekers use radar and punch, and a counter leap freezes a seeker. Three maps, bots
 - Head ball, 3D football against the computer 2 players on one device, or up to 4 players online with a room code
 - Snake
 - 2048 (with undo)
