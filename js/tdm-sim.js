@@ -1,7 +1,8 @@
 // Team deathmatch rules: map, movement, shooting, bots. No drawing and no network.
 // The room host runs the match; every client runs move() for its own soldier so controls feel instant.
 const TDM = (() => {
-  const HX = 30, HZ = 20, RAD = .4, TALL = 1.8, LOW = 1.25, GOAL = 40, LENGTH = 360, TEAM = 4;
+  let HX = 30, HZ = 20;                                      // half the size of the current map
+  const RAD0 = .4, TALL = 1.8, LOW = 1.25, GOAL = 40, LENGTH = 360, TEAM = 4;
   const GUNS = [
     { name: 'Rifle', dmg: 24, wait: .1, mag: 30, load: 2, spread: .016, kick: .011, n: 1, zoom: 48, auto: true },
     { name: 'SMG', dmg: 17, wait: .07, mag: 35, load: 1.6, spread: .026, kick: .007, n: 1, zoom: 54, auto: true },
@@ -25,6 +26,10 @@ const TDM = (() => {
   HALF.forEach(([k, x, z, w, d, h], i) => { add(k, x, z, w, d, h, i * 2 + 1); add(k, -x, -z, w, d, h, i * 2 + 2); });
   for (const s of [-1, 1]) { add('edge', s * (HX + .5), 0, 1, HZ * 2 + 2, 5); add('edge', 0, s * (HZ + .5), HX * 2 + 2, 1, 5); }
 
+  const YARD = [...BOXES];
+  // Other games can borrow the movement and shooting on a map of their own; world() with nothing brings the yard back.
+  const world = (list = YARD, hx = 30, hz = 20) => { BOXES.length = 0; BOXES.push(...list); HX = hx; HZ = hz; };
+
   /* ---- geometry ---- */
   const dirOf = (yaw, pitch) => { const c = Math.cos(pitch); return [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]; };
   function hitBox(b, o, d, max) {
@@ -40,26 +45,27 @@ const TDM = (() => {
     if (d[1] < 0) { const g = -o[1] / d[1]; if (g >= 0 && g < t) t = g; }
     return t;
   }
-  const height = p => p.crouch ? LOW : TALL;
+  const height = p => p.tall || (p.crouch ? LOW : TALL);
   const eye = p => [p.x, p.y + height(p) - .16, p.z];
   // The camera looks along a line beside the head, over the right shoulder. Bullets use the same line.
   function shoulder(p, yaw) { const e = eye(p), r = [Math.cos(yaw), 0, -Math.sin(yaw)], s = Math.max(0, Math.min(.45, ray(e, r, 1) - .22)); return [e[0] + r[0] * s, e[1] + .1, e[2] + r[2] * s]; }
   function clearLine(a, b) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1; return ray(a, d.map(v => v / l), l) >= l - .01; }
 
-  function move(p, i, dt) {
+  function move(p, i, dt) {                                 // rad, tall and fast let a player be another size or speed
+    const rad = p.rad || RAD0;
     const wantLow = !!i.c; if (wantLow || !p.crouch || !BOXES.some(b => p.x > b.x0 - .3 && p.x < b.x1 + .3 && p.z > b.z0 - .3 && p.z < b.z1 + .3 && b.y0 > p.y + .5 && b.y0 < p.y + TALL)) p.crouch = wantLow;
-    const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, s = p.crouch ? 2.5 : i.ads ? 2.9 : fy > .5 ? 5.6 : 4.7, sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
+    const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, s = (p.fast || 1) * (p.crouch ? 2.5 : i.ads ? 2.9 : fy > .5 ? 5.6 : 4.7), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
     const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? 13 : 3)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k;
     if (i.j !== p.j) { if (p.ground && i.j > p.j) { p.vy = 5.9; p.ground = false; } p.j = i.j; }
     p.vy -= 15 * dt; p.x += p.vx * dt; p.z += p.vz * dt;
     const h = height(p);
     for (const b of BOXES) {
       if (p.y >= b.y1 - .28 || p.y + h <= b.y0) continue;
-      const nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= RAD) continue;
-      if (d > 1e-6) { p.x = nx + dx / d * RAD; p.z = nz + dz / d * RAD; }
-      else { const q = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = q.indexOf(Math.min(...q)); if (m === 0) p.x = b.x0 - RAD; else if (m === 1) p.x = b.x1 + RAD; else if (m === 2) p.z = b.z0 - RAD; else p.z = b.z1 + RAD; }
+      const nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= rad) continue;
+      if (d > 1e-6) { p.x = nx + dx / d * rad; p.z = nz + dz / d * rad; }
+      else { const q = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = q.indexOf(Math.min(...q)); if (m === 0) p.x = b.x0 - rad; else if (m === 1) p.x = b.x1 + rad; else if (m === 2) p.z = b.z0 - rad; else p.z = b.z1 + rad; }
     }
-    p.x = Math.max(RAD - HX, Math.min(HX - RAD, p.x)); p.z = Math.max(RAD - HZ, Math.min(HZ - RAD, p.z));
+    p.x = Math.max(rad - HX, Math.min(HX - rad, p.x)); p.z = Math.max(rad - HZ, Math.min(HZ - rad, p.z));
     let floor = 0; for (const b of BOXES) if (b.y1 > floor && b.y1 <= p.y + .3 && p.x > b.x0 - .25 && p.x < b.x1 + .25 && p.z > b.z0 - .25 && p.z < b.z1 + .25) floor = b.y1;
     p.y += p.vy * dt; if (p.y <= floor) { p.y = floor; p.vy = 0; p.ground = true; } else p.ground = p.ground && p.y - floor < .02;
   }
@@ -192,6 +198,6 @@ const TDM = (() => {
     });
     return g;
   }
-  return { HX, HZ, TALL, LOW, GOAL, TEAM, GUNS, LEVELS, BOXES, create, move, ray, dirOf, eye, shoulder, clearLine };
+  return { hitBox, world, height, TALL, LOW, GOAL, TEAM, GUNS, LEVELS, BOXES, create, move, ray, dirOf, eye, shoulder, clearLine };
 })();
 if (typeof module !== 'undefined') module.exports = TDM;

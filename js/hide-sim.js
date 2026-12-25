@@ -1,0 +1,68 @@
+// Hide and seek rules. Only the room host runs this. Movement and rays come from tdm-sim.js on the current map.
+const HideSim = (() => {
+  if (typeof module !== 'undefined') { global.TDM = require('./tdm-sim.js'); global.HideMaps = require('./hide-maps.js'); }
+  const HIDE = 25, SEEK = 150, WAIT = .24, REACH = 45, K = k => HideMaps.KINDS[k];
+  const shape = p => { const [, w, d, h] = K(p.kind); p.rad = Math.max(.16, Math.min(w, d) / 2); p.tall = h; };
+  // people: [{ id, bot }], seekers: ids
+  function create(map, people, seekers) {
+    TDM.world(map.boxes, map.HX, map.HZ); const rand = Math.random, g = { map, time: 0, phase: 'hide', left: HIDE, over: false, win: '', players: [], decoys: [], events: [] }; let ev = 0;
+    const emit = (...e) => { const q = [++ev, ...e]; q.at = g.time; g.events.push(q); };
+    /* half-metre grid for the computer players */
+    const S = 2, GW = map.HX * 2 * S, GH = map.HZ * 2 * S, cell = (x, z) => Math.max(0, Math.min(GW - 1, Math.floor((x + map.HX) * S))) + GW * Math.max(0, Math.min(GH - 1, Math.floor((z + map.HZ) * S))), mid = c => [(c % GW + .5) / S - map.HX, (Math.floor(c / GW) + .5) / S - map.HZ];
+    const free = Array.from({ length: GW * GH }, (_, c) => { const [x, z] = mid(c); return !map.boxes.some(b => b.y0 < 1.8 && x > b.x0 - .42 && x < b.x1 + .42 && z > b.z0 - .42 && z < b.z1 + .42); });
+    const flood = (x, z) => { const from = new Int32Array(GW * GH).fill(-1), q = [cell(x, z)]; from[q[0]] = q[0]; for (let n = 0; n < q.length; n++) { const c = q[n], u = c % GW, v = Math.floor(c / GW); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const a = u + i, b = v + j, m = a + b * GW; if (a < 0 || b < 0 || a >= GW || b >= GH || from[m] >= 0 || !free[m]) continue; if (i && j && (!free[u + b * GW] || !free[a + v * GW])) continue; from[m] = c; q.push(m); } } return [from, q]; };
+    const path = (ax, az, bx, bz) => { const [from] = flood(bx, bz), out = []; let c = cell(ax, az); if (from[c] < 0) { let best = 9; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const q = cell(ax + i / S, az + j / S), d = Math.hypot(i, j); if (from[q] >= 0 && d < best) { best = d; c = q; } } if (best === 9) return out; out.push(mid(c)); } while (from[c] !== c && out.length < 400) { c = from[c]; out.push(mid(c)); } return out; };
+    const reach = flood(...map.start)[1], spot = () => mid(reach[Math.floor(rand() * reach.length)]);
+    const pick = n => { const all = [...map.kinds], out = []; while (out.length < n) out.push(all.splice(Math.floor(rand() * all.length), 1)[0]); return out; };
+    people.forEach((q, n) => {
+      const seeker = seekers.includes(q.id), a = n / people.length * 6.283, p = { id: q.id, bot: !!q.bot, role: seeker ? 's' : 'h', x: map.start[0] + Math.cos(a) * .9, y: 0, z: map.start[1] + Math.sin(a) * .9, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, yaw: a, face: a, pitch: 0, lock: false, hp: 100, alive: true, cd: 0, morphs: 4, decoy: 1, found: 0, boost: 0, sing: 18 + rand() * 10, j: 0, lm: 0, ld: 0, lw: 0, in: { x: 0, y: 0, yaw: a, pitch: 0, f: 0, l: 0, j: 0, m: 0, mk: 0, d: 0, w: 0 }, ai: { path: [], t: 0, sus: {}, wait: 0 } };
+      if (!seeker) { p.opts = pick(4); p.kind = p.opts[0]; shape(p); } else { p.kind = ''; } g.players.push(p);
+    });
+    const hiders = () => g.players.filter(p => p.role === 'h' && p.alive), hunters = () => g.players.filter(p => p.role === 's' && p.alive);
+    const finish = w => { if (g.over) return; g.over = true; g.win = w; g.phase = 'over'; emit('over', w); };
+    const check = () => { if (g.over) return; if (!hiders().length) finish('s'); else if (!hunters().length) finish('h'); };
+    const morph = (p, k) => { if (p.morphs <= 0 && g.phase === 'seek' || !p.opts.includes(k) || k === p.kind) return; if (g.phase === 'seek') p.morphs--; p.kind = k; shape(p); emit('morph', p.id); };
+    const shoot = p => {
+      p.cd = WAIT; const o = TDM.shoulder(p, p.yaw), d = TDM.dirOf(p.yaw + (rand() - .5) * .012, p.pitch + (rand() - .5) * .012); let t = REACH, what = null; if (d[1] < 0) t = Math.min(t, -o[1] / d[1]);
+      for (const b of map.boxes) { const h = TDM.hitBox(b, o, d, t); if (h >= 0 && h < t) { t = h; what = b.k === 'thing' ? 'thing' : null; } }
+      for (const q of [...hiders(), ...g.decoys]) { const [, w, e, h] = K(q.kind), c = Math.abs(Math.cos(q.face)), s = Math.abs(Math.sin(q.face)), a = (w * c + e * s) / 2 * .95, b = (w * s + e * c) / 2 * .95, u = TDM.hitBox({ x0: q.x - a, x1: q.x + a, z0: q.z - b, z1: q.z + b, y0: q.y, y1: q.y + h }, o, d, t); if (u >= 0 && u < t) { t = u; what = q; } }
+      const at = o.map((v, i) => Math.round((v + d[i] * t) * 100) / 100); let k = 0;
+      if (what === 'thing') { p.hp -= 6; k = 1; } else if (what?.decoy === true) { p.hp -= 12; k = 1; g.decoys = g.decoys.filter(q => q !== what); emit('pop', ...at); }
+      else if (what) { k = 2; what.hp -= 25; what.boost = 1.6; what.last = p; if (what.hp <= 0) { what.alive = false; what.hp = 0; p.found++; p.hp = Math.min(100, p.hp + 30); emit('found', p.id, what.id, ...at); } }
+      emit('shot', p.id, ...at, k, what?.id ?? -1); if (p.hp <= 0) { p.hp = 0; p.alive = false; emit('out', p.id); } check();
+    };
+    const sees = (p, q) => { const a = TDM.eye(p), h = K(q.kind)[3]; return TDM.clearLine(a, [q.x, q.y + h * .8, q.z]); };
+    /* ---- computer players ---- */
+    const follow = (p, dt, fast) => { const a = p.ai, i = p.in; while (a.path.length && Math.hypot(a.path[0][0] - p.x, a.path[0][1] - p.z) < .32) a.path.shift(); if (!a.path.length) { i.x = i.y = 0; return false; } const [x, z] = a.path[0], n = a.path[Math.min(3, a.path.length - 1)], to = Math.atan2(-(x - p.x), -(z - p.z)), look = Math.atan2(-(n[0] - p.x), -(n[1] - p.z)); i.yaw += Math.atan2(Math.sin(look - i.yaw), Math.cos(look - i.yaw)) * Math.min(1, dt * 7); i.y = Math.cos(to - i.yaw) * fast; i.x = -Math.sin(to - i.yaw) * fast; a.stuck = (a.stuck || 0) + dt; if (a.stuck > .8) { if (Math.hypot(p.x - a.px, p.z - a.pz) < .15) { a.path = []; i.j++; } a.stuck = 0; a.px = p.x; a.pz = p.z; } return true; };
+    const hideAi = (p, dt) => {
+      const a = p.ai, i = p.in;
+      if (!a.set) { a.set = true; const k = p.opts[Math.floor(rand() * 4)]; i.mk = map.kinds.indexOf(k); i.m++; const same = map.things.filter(t => t.kind === k && Math.hypot(t.x, t.z) > 3), t = same[Math.floor(rand() * same.length)] || { x: spot()[0], z: spot()[1] }; let best = null, bd = 9; for (const c of reach) { const [x, z] = mid(c), d = Math.hypot(x - t.x, z - t.z); if (d + rand() * .5 < bd && d > .6) { bd = d; best = [x, z]; } } a.path = path(p.x, p.z, ...(best || spot())); }
+      const near = hunters().find(q => Math.hypot(q.x - p.x, q.z - p.z) < 6); if (p.boost > 0 && !a.flee) { a.flee = 3.5; i.l = 0; a.path = path(p.x, p.z, ...spot()); } if (a.flee) { a.flee = Math.max(0, a.flee - dt); if (!a.flee && !near && p.decoy && rand() < .4) i.d++; }
+      if (!follow(p, dt, 1)) i.l = 1; else i.l = 0;
+    };
+    const seekAi = (p, dt) => {
+      const a = p.ai, i = p.in; i.f = 0; if (g.phase === 'hide') { i.x = i.y = 0; return; } a.t -= dt; let foe = null;
+      for (const q of hiders()) { const d = Math.hypot(q.x - p.x, q.z - p.z), w = Math.atan2(-(q.x - p.x), -(q.z - p.z)); if (d > 14 || Math.cos(w - p.yaw) < .25 && a.on !== q || !sees(p, q)) { a.sus[q.id] = Math.max(0, (a.sus[q.id] || 0) - dt * .03); continue; } const moving = Math.hypot(q.vx, q.vz) > .6; a.sus[q.id] = (a.sus[q.id] || 0) + dt * (moving ? 1.5 : Math.max(0, 1 - d / 11) * .85) + (q.sung > g.time - 1 ? dt * .8 : 0); if (a.sus[q.id] > 1 && (!foe || a.on === q)) foe = q; }
+      a.on = foe; if (foe) { const o = TDM.shoulder(p, p.yaw), dx = foe.x - o[0], dz = foe.z - o[2], d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), turn = Math.atan2(Math.sin(to - i.yaw), Math.cos(to - i.yaw)); i.yaw += turn * Math.min(1, dt * 6); i.pitch += (Math.atan2(foe.y + K(foe.kind)[3] * .5 - o[1], d) - i.pitch) * Math.min(1, dt * 8); i.f = Math.abs(turn) < .09 && rand() < .5 ? 1 : 0; i.y = d > 5 ? .8 : d < 2 ? -.6 : 0; i.x = 0; a.path = []; return; }
+      i.pitch += (-.12 - i.pitch) * Math.min(1, dt * 3); if (a.wait > 0) { a.wait -= dt; i.x = i.y = 0; i.yaw += dt * a.spin; if (a.guess && rand() < dt * .5) { a.guess = false; i.f = 1; } return; }
+      if (!follow(p, dt, .8)) { a.path = path(p.x, p.z, ...spot()); a.wait = .3 + rand() * .8; a.spin = (rand() - .5) * 3; a.guess = p.hp > 45 && rand() < .5; }
+    };
+    g.leave = id => { const p = g.players.find(q => q.id === id); if (!p) return; g.players = g.players.filter(q => q !== p); check(); };
+    g.step = dt => {
+      if (g.over) return; g.time += dt; g.left -= dt; if (g.left <= 0) { if (g.phase === 'hide') { g.phase = 'seek'; g.left = SEEK; emit('go'); } else { finish('h'); return; } }
+      for (const p of g.players) {
+        if (!p.alive) continue; if (p.bot) p.role === 's' ? seekAi(p, dt) : hideAi(p, dt); const i = p.in; p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); p.boost = Math.max(0, p.boost - dt);
+        if (p.role === 's') { if (g.phase === 'hide') { p.vx = p.vz = 0; p.j = i.j; continue; } p.fast = 1; TDM.move(p, { ...i, c: 0, ads: 0 }, dt); p.cd -= dt; if (i.f && p.cd <= 0) { shoot(p); if (g.over) return; } continue; }
+        p.lock = !!i.l; if (!p.lock) p.face = p.yaw; p.fast = p.boost > 0 ? 1.25 : .92; TDM.move(p, p.lock ? { ...i, x: 0, y: 0, c: 0 } : { ...i, c: 0 }, dt);
+        if (i.m !== p.lm) { p.lm = i.m; morph(p, map.kinds[i.mk]); } if (i.d !== p.ld) { p.ld = i.d; if (p.decoy > 0) { p.decoy--; g.decoys.push({ decoy: true, id: ++ev + 100, kind: p.kind, x: p.x, y: p.y, z: p.z, face: p.face }); emit('decoy', p.id); } }
+        if (g.phase === 'seek') p.sing -= dt; if (g.phase === 'seek' && (p.sing <= 0 || i.w !== p.lw)) { if (i.w !== p.lw) p.dare = (p.dare || 0) + 1; p.sing = 24 + rand() * 6; p.sung = g.time; emit('sing', p.id, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10); } p.lw = i.w;
+      }
+      g.events = g.events.filter(e => g.time - e.at < .8);
+    };
+    const r2 = n => Math.round(n * 100) / 100;
+    g.snapshot = () => ({ T: r2(g.time * 10) / 10, ph: g.phase, left: Math.ceil(g.left), over: g.over ? 1 : 0, win: g.win, e: g.events, d: g.decoys.map(q => [q.id, q.kind, r2(q.x), r2(q.y), r2(q.z), r2(q.face)]), p: g.players.map(p => [p.id, p.role, r2(p.x), r2(p.y), r2(p.z), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, Math.ceil(p.hp), (p.alive ? 1 : 0) | (p.lock ? 2 : 0) | (p.ground ? 4 : 0), p.kind, Math.round(p.face * 1000) / 1000, p.morphs, p.decoy, p.found, p.dare || 0, p.opts || 0]) });
+    return g;
+  }
+  return { create, shape, HIDE, SEEK, WAIT, REACH };
+})();
+if (typeof module !== 'undefined') module.exports = HideSim;

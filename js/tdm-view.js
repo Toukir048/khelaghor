@@ -1,5 +1,6 @@
 // Draws the match with three.js. Every model and texture is made in code, so there is nothing to download.
-function createTDMView() {
+// world(kit): draws another map in place of the container yard.
+function createTDMView(world) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
   const renderer = new T.WebGLRenderer({ antialias: !phone || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -57,9 +58,11 @@ function createTDMView() {
   const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .35 });
   const put = (geo, mat, cast = true) => { const m = new T.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
 
+  const unit = new T.BoxGeometry(1, 1, 1);
+  if (world) world({ T, V, scene, sun, renderer, piece, merge, block, put, solid, paint, metal, texture, grain, stain, rnd, unit, tex: { ground, steel, wood, concrete } }); else {
   /* ---- the yard ---- */
   const lists = { box: [], crate: [], wall: [], bits: [], drum: [] }, TINT = ['#c8452f', '#2f6fae', '#d98a2b', '#3c8c74', '#7d8792', '#a83a4a'];
-  const unit = new T.BoxGeometry(1, 1, 1), bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(unit, col, x, y, z, 0, 0, 0, w, h, d));
+  const bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(unit, col, x, y, z, 0, 0, 0, w, h, d));
   for (const b of TDM.BOXES) {
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0;
     if (b.k === 'box') for (let y = 0, i = 0; y < b.y1 - .1; y += 2.6, i++) {
@@ -80,11 +83,12 @@ function createTDMView() {
   const marks = []; const mark = (x, z, w, d, c) => marks.push(piece(unit, c, x, .006, z, 0, 0, 0, w, .004, d));
   for (const s of [-1, 1]) { const c = s < 0 ? '#3f7fc4' : '#d9782b'; mark(s * 25.9, 0, .16, 38, c); for (let z = -18; z <= 18; z += 2) mark(s * 28, z, 2.2, .1, c); } for (let x = -20; x <= 20; x += 2.4) { mark(x, 10.6, 1.3, .12, '#d9b23a'); mark(-x, -10.6, 1.3, .12, '#d9b23a'); }
   put(merge(marks), paint, false);
+  }
   { // sky, sun glow and a far skyline
     const sky = new T.SphereGeometry(200, 32, 20), p = sky.attributes.position, c = new Float32Array(p.count * 3), low = lin('#ffd9a8'), mid = lin('#b9cfe6'), top = lin('#4f8fd0'), glow = lin('#fff2cf'), sd = sun.position.clone().normalize(), t = new T.Color();
     for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)).normalize(), h = Math.max(0, v.y); t.copy(low).lerp(mid, Math.min(1, h * 4)).lerp(top, Math.min(1, Math.max(0, h * 1.5 - .15))).lerp(glow, Math.max(0, v.dot(sd)) ** 18 * .9); t.toArray(c, i * 3); }
     sky.setAttribute('color', new T.BufferAttribute(c, 3)); scene.add(new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, toneMapped: false })));
-    const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26; far.push(piece(unit, ['#8d8078', '#a08e80', '#76706e'][i % 3], Math.cos(a) * r, h / 2, Math.sin(a) * r, 0, a, 0, 9 + rnd() * 12, h, 9 + rnd() * 9)); } put(merge(far), paint, false);
+    if (!world) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26; far.push(piece(unit, ['#8d8078', '#a08e80', '#76706e'][i % 3], Math.cos(a) * r, h / 2, Math.sin(a) * r, 0, a, 0, 9 + rnd() * 12, h, 9 + rnd() * 9)); } put(merge(far), paint, false); }
   }
   renderer.shadowMap.needsUpdate = true;
 
@@ -165,7 +169,7 @@ function createTDMView() {
   let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); };
   let slow = 0;
   return {
-    canvas: renderer.domElement, camera, size, fire, blast,
+    canvas: renderer.domElement, camera, scene, size, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
     muzzle: id => men.get(id)?.muzzle, puff: (x, y, z, head) => spray(V(x, y, z), head ? 14 : 7, head ? '#ffd76a' : '#b8372c', 3),
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
