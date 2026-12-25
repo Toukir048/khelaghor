@@ -100,10 +100,13 @@
 
   const label = () => { $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); };
   $('sound').onclick = () => { sound = !sound; Store.set('sound', sound); label(); beep('tick'); };
+  // Fast graphics: fewer pixels and no surface bumps, for phones that feel slow in the 3D games.
+  const gfx = () => { $('gfx').textContent = 'Graphics: ' + (Store.get('fast', false) ? 'Fast' : 'High'); };
+  $('gfx').onclick = () => { Store.set('fast', !Store.get('fast', false)); gfx(); open(game.id); }; gfx();
   let armed = 0;
   $('clear').onclick = () => {
     if (!armed) { $('clear').textContent = 'Tap again to clear'; armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear saved data'; }, 3000); return; }
-    clearTimeout(armed); armed = 0; Store.clear(); sound = true; label(); open(game.id);
+    clearTimeout(armed); armed = 0; Store.clear(); sound = true; label(); gfx(); open(game.id);
     $('clear').textContent = 'Cleared'; setTimeout(() => { if (!armed) $('clear').textContent = 'Clear saved data'; }, 1500);
   };
   label(); open(idOf(location.hash) || Store.get('last', 'car'));

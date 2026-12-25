@@ -6,9 +6,12 @@ const People = (() => {
   };
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
   const models = {}, waiting = {}; let moves = null, libs = null;
-  const load = async (list, progress = () => {}) => {
+  const base = async () => {
     libs ||= (async () => { if (!window.THREE) await script('js/vendor/three.min.js'); if (!window.GLTFKit) await script('js/vendor/gltf.min.js'); moves = await (await fetch('models/moves.json')).json(); })();
     try { await libs; } catch (e) { libs = null; throw e; }
+  };
+  const load = async (list, progress = () => {}) => {
+    await base();
     let n = 0; progress(0, list.length);
     await Promise.all(list.map(p => (waiting[p.id] ||= (async () => { try { const r = await fetch(`models/${p.id}.glb`); if (!r.ok) throw new Error(p.id); models[p.id] = await new GLTFKit.GLTFLoader().parseAsync(await r.arrayBuffer(), ''); } catch (e) { delete waiting[p.id]; throw e; } })()).then(() => progress(++n, list.length))));
   };
@@ -20,7 +23,7 @@ const People = (() => {
     const T = THREE, src = models[id], root = new T.Group(), body = GLTFKit.clone(src.scene), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(); body.rotation.y = Math.PI; root.add(body);
     const mesh = []; body.traverse(o => { if (o.isMesh) mesh.push(o); });
     for (const m of mesh) {
-      m.frustumCulled = false; m.receiveShadow = true; m.material = m.material.clone(); m.material.roughness = .82; m.material.metalness = 0; const color = new T.Color(tint);
+      m.frustumCulled = false; m.receiveShadow = true; m.material = m.material.clone(); m.material.roughness = .82; m.material.metalness = 0; m.material.envMapIntensity = .6; const color = new T.Color(tint);
       m.material.onBeforeCompile = s => { s.uniforms.team = { value: color }; s.fragmentShader = 'uniform vec3 team;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + `if(${kit ? 'vMapUv.x<.5&&vMapUv.y<.5' : '!(vMapUv.x>.5&&vMapUv.y<.5)'}){float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));diffuseColor.rgb*=mix(team,vec3(1.),${kit ? 'smoothstep(.12,.34,(hi-lo)/max(hi,.02))' : 'smoothstep(.42,.6,(hi-lo)/max(hi,.02))*step(diffuseColor.b,diffuseColor.r)'});}`); }; m.material.customProgramCacheKey = () => 'people' + !!kit;
     }
     root.updateMatrixWorld(true); const find = n => body.getObjectByName('Bip01' + (n ? '_' + n.replace(/ /g, '_') : '')), B = {};
@@ -65,5 +68,5 @@ const People = (() => {
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = volume; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(ac.destination); } else g.connect(ac.destination); s.start(); mine.node = s; mine.until = performance.now() / 1000 + b.duration;
   };
   const warm = (ac, sex, kinds) => { if (ac) for (const k of kinds) for (let i = 1; i <= LINES[k]; i++) clip(ac, `${sex}_${k}${i}`); };
-  return { CAST, load, make, say, warm };
+  return { CAST, load, libs: base, make, say, warm };
 })();

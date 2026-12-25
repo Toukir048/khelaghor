@@ -18,7 +18,7 @@ Best scores, coins, cars, match stats, settings and unfinished 2048, Memory and 
 
 The player who creates a room hosts the match in their own browser. Others connect to that browser with WebRTC. [PeerJS](https://peerjs.com) (MIT, in `js/vendor`) introduces players through its free public server, so there is no backend to run. If the host closes the page, the match ends. `js/room.js` holds the rooms for Head ball and Lukochuri. Some mobile networks block direct connections; try Wi-Fi if joining fails.
 
-The rules are in `js/tdm-sim.js`, the 3D drawing in `js/tdm-view.js` ([three.js](https://threejs.org), MIT, in `js/vendor`) and the room, screen and controls in `js/tdm.js`. The yard and weapons are made in code. `js/arena.js` turns the 3D games to landscape on an upright phone.
+The rules are in `js/tdm-sim.js`, the 3D drawing in `js/tdm-view.js` ([three.js](https://threejs.org), MIT, in `js/vendor`) and the room, screen and controls in `js/tdm.js`. The yard and weapons are modelled in code, with photo-based surfaces from `js/surface.js`. `js/arena.js` turns the 3D games to landscape on an upright phone.
 
 To use your own PeerServer, set `window.KHELAGHOR_PEER = { host, port, path, secure }` before the game scripts.
 
@@ -36,6 +36,7 @@ Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then
 
 ## Credits
 
+- Surfaces in `textures` are baked from [Open 3D Engine](https://github.com/o3de/o3de) reference materials (Apache 2.0 or MIT) and CC0 pictures from Poly Haven and ambientCG; the sky is a CC0 Poly Haven HDRI
 - Characters and running motions: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, reduced in size and recoloured, licence in `models`
 - Bangla voices: computer-made with the Bangla VITS voices by [mobassir94](https://github.com/mobassir94/comprehensive-bangla-tts), Apache 2.0
 - three.js and PeerJS, MIT, licences in `js/vendor`

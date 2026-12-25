@@ -88,6 +88,7 @@ dl.many dt{font-size:13px}dl.many dd{font-size:19px;line-height:1.35}
 body.locked{overflow:hidden}
 .arena{position:fixed;left:0;top:0;transform-origin:0 0;z-index:50;overflow:hidden;background:#17131a;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 3px #000b;line-height:1.2;--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px));--t:max(10px,env(safe-area-inset-top,0px));--b:max(12px,env(safe-area-inset-bottom,0px))}
 .arena.turned{--l:max(14px,env(safe-area-inset-top,0px));--t:max(10px,env(safe-area-inset-right,0px));--r:max(14px,env(safe-area-inset-bottom,0px));--b:max(12px,env(safe-area-inset-left,0px))}
+.arena::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 58%,#00000059)}
 .arena>canvas:first-child{width:100%;height:100%;display:block}
 .arena>div,.arena>.map{position:absolute;pointer-events:none}
 .tdm .blue{color:#7cc0ff}.tdm .orange{color:#ffab5e}

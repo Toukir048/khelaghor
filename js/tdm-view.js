@@ -3,66 +3,52 @@
 function createTDMView(world) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
   const renderer = new T.WebGLRenderer({ antialias: !phone || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  let ratio = Math.min(devicePixelRatio, phone ? 1.6 : 2);
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, 260); scene.fog = new T.Fog('#e9c9a4', 45, 190); scene.add(camera);
-  scene.add(new T.HemisphereLight('#cfe0ff', '#8a6a4c', 1.5));
-  const sun = new T.DirectionalLight('#ffdcae', 3.4); sun.position.set(-26, 38, 22); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 34, bottom: -34, near: 5, far: 110 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun);
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  const fast = Store.get('fast', false); let ratio = fast ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, phone ? 1.6 : 2);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); Surfaces.sky(renderer, scene);
+  scene.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .12));
+  const sun = new T.DirectionalLight('#ffe2bd', 4.3); sun.position.set(-26, 38, 22); sun.castShadow = true; sun.shadow.mapSize.setScalar(fast ? 1024 : phone ? 2048 : 4096);
+  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 34, bottom: -34, near: 5, far: 110 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5; scene.add(sun);
 
   /* ---- textures ---- */
   let seed = 7; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
   const texture = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
   const grain = (x, w, h, n, a) => { for (let i = 0; i < n; i++) { x.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${rnd() * a})`; const s = 1 + rnd() * 3; x.fillRect(rnd() * w, rnd() * h, s, s); } };
   const stain = (x, w, h, n, col) => { for (let i = 0; i < n; i++) { const r = 10 + rnd() * w * .16, a = rnd() * w, b = rnd() * h, g = x.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, col); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(a - r, b - r, r * 2, r * 2); } };
-  const ground = texture(1024, 1024, (x, w, h) => {
-    x.fillStyle = '#a79a88'; x.fillRect(0, 0, w, h); stain(x, w, h, 34, 'rgba(70,58,46,.13)'); stain(x, w, h, 20, 'rgba(235,220,196,.2)'); grain(x, w, h, 9000, .12);
-    x.strokeStyle = 'rgba(50,40,34,.5)'; x.lineWidth = 3; for (const p of [0, 512]) { x.strokeRect(p, 0, 512, 512); x.strokeRect(p, 512, 512, 512); }
-    x.lineWidth = 1.5; for (let i = 0; i < 9; i++) { x.beginPath(); let a = rnd() * w, b = rnd() * h; x.moveTo(a, b); for (let j = 0; j < 9; j++) x.lineTo(a += (rnd() - .5) * 70, b += rnd() * 34); x.stroke(); }
-  });
-  const steel = texture(512, 512, (x, w, h) => {      // corrugated container side
-    for (let i = 0; i < 16; i++) { const p = i * 32, g = x.createLinearGradient(p, 0, p + 32, 0); g.addColorStop(0, '#9b9b9b'); g.addColorStop(.18, '#f4f4f4'); g.addColorStop(.5, '#e2e2e2'); g.addColorStop(.68, '#8d8d8d'); g.addColorStop(.84, '#6e6e6e'); g.addColorStop(1, '#9b9b9b'); x.fillStyle = g; x.fillRect(p, 0, 33, h); }
-    stain(x, w, h, 12, 'rgba(110,56,24,.32)'); for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(96,48,20,${rnd() * .35})`; x.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 3, 20 + rnd() * 90); } grain(x, w, h, 2600, .16);
-    x.fillStyle = '#bdbdbd'; x.fillRect(0, 0, w, 22); x.fillRect(0, h - 26, w, 26); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, 22, w, 5); x.fillRect(0, h - 30, w, 5);
-  });
-  const wood = texture(256, 256, (x, w, h) => {
-    x.fillStyle = '#b98a52'; x.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { x.fillStyle = ['#c0935a', '#ae7f49', '#b88a50', '#a87a45', '#c49960'][i]; x.fillRect(0, i * 51, w, 49); x.fillStyle = 'rgba(40,22,8,.7)'; x.fillRect(0, i * 51 + 48, w, 3); }
-    for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(80,46,18,${rnd() * .3})`; x.fillRect(rnd() * w, rnd() * h, 30 + rnd() * 90, 1.5); }
-    x.fillStyle = '#8f6434'; for (const r of [[0, 0, w, 30], [0, h - 30, w, 30], [0, 0, 30, h], [w - 30, 0, 30, h]]) x.fillRect(...r); x.save(); x.translate(w / 2, h / 2); x.rotate(-.785); x.fillRect(-150, -15, 300, 30); x.restore();
-    x.fillStyle = '#4c3012'; for (const a of [15, w - 15]) for (const b of [15, 85, 170, h - 15]) { x.beginPath(); x.arc(a, b, 4, 0, 7); x.fill(); } grain(x, w, h, 900, .14);
-  });
-  const concrete = texture(512, 512, (x, w, h) => {
-    x.fillStyle = '#c4bbad'; x.fillRect(0, 0, w, h); stain(x, w, h, 22, 'rgba(80,66,54,.12)'); grain(x, w, h, 7000, .06); x.strokeStyle = 'rgba(60,50,44,.55)'; x.lineWidth = 4; x.strokeRect(0, 0, w, h);
-    x.fillStyle = 'rgba(50,40,34,.6)'; for (const a of [70, w - 70]) for (const b of [90, h - 90]) { x.beginPath(); x.arc(a, b, 5, 0, 7); x.fill(); } for (let i = 0; i < 34; i++) { const a = rnd() * w, l = 50 + rnd() * 200, g = x.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(56,44,36,${.04 + rnd() * .13})`); g.addColorStop(1, 'rgba(56,44,36,0)'); x.fillStyle = g; x.fillRect(a, 0, 3 + rnd() * 9, l); }
-  });
-
   /* ---- building blocks ---- */
   const lin = c => new T.Color(c);
   const piece = (geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), V(sx, sy, sz)));
     const n = g.attributes.position.count, c = lin(col), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g;
   };
+  const chamfer = (w, h, d, c = Math.min(w, h, d) * .16) => { // a box with its edges cut off, so it catches the light
+    const X = w / 2, Y = h / 2, Z = d / 2, pos = [], uv = [], quad = (...q) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...q[i]); uv.push([0, 1, 1, 0][i], [0, 0, 1, 1][i]); } }, tri = (...q) => { for (const v of q) { pos.push(...v); uv.push(0, 0); } };
+    for (const s of [-1, 1]) { const f = (a, b, e, g) => s > 0 ? quad(a, b, e, g) : quad(g, e, b, a), x = X - c, y = Y - c, z = Z - c; f([-x, -y, s * Z], [x, -y, s * Z], [x, y, s * Z], [-x, y, s * Z]); f([s * X, -y, z], [s * X, -y, -z], [s * X, y, -z], [s * X, y, z]); f([-x, s * Y, z], [x, s * Y, z], [x, s * Y, -z], [-x, s * Y, -z]);
+      for (const t of [-1, 1]) { const g = (a, b, e, q) => s * t > 0 ? quad(a, b, e, q) : quad(q, e, b, a); g([s * x, -y, t * Z], [s * X, -y, t * z], [s * X, y, t * z], [s * x, y, t * Z]); g([-x, s * y, t * Z], [x, s * y, t * Z], [x, s * Y, t * z], [-x, s * Y, t * z]); g([s * X, t * y, z], [s * X, t * y, -z], [s * x, t * Y, -z], [s * x, t * Y, z]); for (const r of [-1, 1]) { const v = [[s * x, t * y, r * Z], [s * X, t * y, r * z], [s * x, t * Y, r * z]]; s * t * r > 0 ? tri(...v) : tri(v[2], v[1], v[0]); } } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+  };
   const merge = list => {
     const out = new T.BufferGeometry(); for (const [k, s] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) { const n = list.reduce((t, g) => t + g.attributes.position.count, 0), a = new Float32Array(n * s); let o = 0; for (const g of list) { if (g.attributes[k]) a.set(g.attributes[k].array, o); o += g.attributes.position.count * s; } out.setAttribute(k, new T.BufferAttribute(a, s)); } return out;
   };
   // A box whose texture keeps its real-world size, darker near the ground.
-  const block = (b, y0, y1, col, size, fit) => {
+  const block = (b, y0, y1, col, size, fit, tall) => {
     const w = b.x1 - b.x0, d = b.z1 - b.z0, h = y1 - y0, g = piece(new T.BoxGeometry(w, h, d), col, (b.x0 + b.x1) / 2, (y0 + y1) / 2, (b.z0 + b.z1) / 2), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = g.attributes.color;
     for (let i = 0; i < p.count; i++) {
       const sideX = Math.abs(n.getX(i)) > .5, top = Math.abs(n.getY(i)) > .5, len = sideX ? d : w;
-      if (!fit) u.setXY(i, top ? p.getX(i) / size : u.getX(i) * Math.max(1, Math.round(len / size)), top ? p.getZ(i) / size : u.getY(i) * Math.max(1, Math.round(h / size)));
+      if (!fit) u.setXY(i, top ? p.getX(i) / size : u.getX(i) * Math.max(1, Math.round(len / size)), top ? p.getZ(i) / size : tall ? p.getY(i) / tall : u.getY(i) * Math.max(1, Math.round(h / size)));
       const shade = top ? 1 : p.getY(i) < y0 + .01 ? (y0 ? .8 : .58) : 1; c.setXYZ(i, c.getX(i) * shade, c.getY(i) * shade, c.getZ(i) * shade);
     } return g;
   };
-  const solid = (map, extra = {}) => new T.MeshStandardMaterial({ map, vertexColors: true, roughness: .85, metalness: 0, ...extra });
-  const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .35 });
+    const paint = Surfaces.mat('worn', { bump: .6 }), metal = Surfaces.mat('worn', { metalness: .55, roughness: .85, bump: .5, envMapIntensity: .9 });
   const put = (geo, mat, cast = true) => { const m = new T.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
 
-  const unit = new T.BoxGeometry(1, 1, 1);
-  if (world) world({ T, V, scene, sun, renderer, piece, merge, block, put, solid, paint, metal, texture, grain, stain, rnd, unit, tex: { ground, steel, wood, concrete } }); else {
+  const unit = new T.BoxGeometry(1, 1, 1), sized = {};
+  // a plain box whose surface keeps its real-world scale
+  const rect = (w, h, d) => sized[[w, h, d]] ||= (() => { const g = new T.BoxGeometry(w, h, d), n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) { const sx = Math.abs(n.getX(i)) > .5, sy = Math.abs(n.getY(i)) > .5; u.setXY(i, u.getX(i) * (sx ? d : w) / 1.7 + w, u.getY(i) * (sy ? d : h) / 1.7 + h); } return g; })();
+  if (world) world({ T, V, scene, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }); else {
   /* ---- the yard ---- */
-  const lists = { box: [], crate: [], wall: [], bits: [], drum: [] }, TINT = ['#c8452f', '#2f6fae', '#d98a2b', '#3c8c74', '#7d8792', '#a83a4a'];
-  const bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(unit, col, x, y, z, 0, 0, 0, w, h, d));
+  const lists = { box: [], crate: [], wall: [], bits: [], drum: [] }, TINT = ['#a8402e', '#2c5f92', '#b9762a', '#3a7463', '#8a929a', '#7e3340'];
+  const bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(rect(w, h, d), col, x, y, z));
   for (const b of TDM.BOXES) {
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0;
     if (b.k === 'box') for (let y = 0, i = 0; y < b.y1 - .1; y += 2.6, i++) {
@@ -72,35 +58,32 @@ function createTDMView(world) {
     }
     else if (b.k === 'crate') for (let y = 0; y < b.y1 - .1; y += 1.15) lists.crate.push(block(b, y, y + 1.14, '#ffffff', 1, true));
     else if (b.k === 'drum') { const col = ['#2f6fae', '#b8402c', '#c9a227'][(b.c || 0) % 3]; lists.drum.push(piece(new T.CylinderGeometry(.35, .35, 1, 20), col, cx, .5, cz), piece(new T.CylinderGeometry(.3, .3, .02, 20), '#3a3a3a', cx, .99, cz)); for (const y of [.03, .34, .67, .97]) lists.drum.push(piece(new T.TorusGeometry(.35, .022, 6, 20), col, cx, y, cz, Math.PI / 2)); }
-    else { lists.wall.push(block(b, 0, b.y1, b.k === 'low' ? '#e6d9bd' : '#ffffff', b.k === 'low' ? 1.1 : 2.6)); if (b.k === 'low') { const long = w > d, n = 6; for (let i = 0; i < n; i++) if (i % 2 === 0) long ? bar(b.x0 + (i + .5) * w / n, b.y1 - .12, cz, w / n, .2, d + .02, '#d99a1c') : bar(cx, b.y1 - .12, b.z0 + (i + .5) * d / n, w + .02, .2, d / n, '#d99a1c'); } }
+    else { lists.wall.push(block(b, 0, b.y1, '#ffffff', b.k === 'low' ? 1.1 : b.y1, false, b.y1)); if (b.k === 'low') { const long = w > d, n = 6; for (let i = 0; i < n; i++) if (i % 2 === 0) long ? bar(b.x0 + (i + .5) * w / n, b.y1 - .12, cz, w / n, .2, d + .02, '#d99a1c') : bar(cx, b.y1 - .12, b.z0 + (i + .5) * d / n, w + .02, .2, d / n, '#d99a1c'); } }
   }
   for (let x = -30; x <= 30; x += 6) for (const s of [-1, 1]) bar(x, 2.6, s * 20.02, .5, 5.4, .3, '#8d8478');
   for (let z = -18; z <= 18; z += 6) for (const s of [-1, 1]) bar(s * 30.02, 2.6, z, .3, 5.4, .5, '#8d8478');
   for (const [x, z] of [[-29.5, -19.5], [29.5, 19.5], [-29.5, 19.5], [29.5, -19.5], [0, 20.4], [0, -20.4]]) { bar(x, 5.5, z, .22, 11, .22, '#5c5750'); bar(x, 11, z, 2.2, .5, .5, '#4a463f'); for (const o of [-.7, 0, .7]) bar(x + o, 10.95, z - Math.sign(z) * .28, .5, .36, .06, '#fff3cf'); }
   for (const s of [-1, 1]) { const x = s * 17, z = s * 34, c = '#d9822b'; for (const o of [-9, 9]) for (const q of [-3, 3]) bar(x + o, 11, z + q, 1, 22, 1, c); bar(x, 22, z, 34, 1.6, 1.4, c); bar(x, 19, z, 3, 2.4, 3, '#4c4f55'); bar(x, 13, z, .12, 12, .12, '#333'); bar(x, 6.5, z, 6, 2.6, 2.5, TINT[s + 1]); for (const q of [-3, 3]) bar(x, 14, z + q, 18, .8, .6, c); }
-  put(merge(lists.box), solid(steel, { roughness: .6, metalness: .15 })); put(merge(lists.crate), solid(wood)); put(merge(lists.wall), solid(concrete)); put(merge(lists.bits), paint); put(merge(lists.drum), metal);
-  ground.repeat.set(24, 24); const floor = new T.Mesh(new T.PlaneGeometry(190, 190), new T.MeshStandardMaterial({ map: ground, roughness: .95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  put(merge(lists.box), Surfaces.mat('steel', { paint: true, metalness: .12, envMapIntensity: .7 })); put(merge(lists.crate), Surfaces.mat('crate')); put(merge(lists.wall), Surfaces.mat('concrete')); put(merge(lists.bits), paint); put(merge(lists.drum), metal);
+  const floor = new T.Mesh(new T.PlaneGeometry(200, 200), Surfaces.mat('yard', { repeat: 50 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const marks = []; const mark = (x, z, w, d, c) => marks.push(piece(unit, c, x, .006, z, 0, 0, 0, w, .004, d));
   for (const s of [-1, 1]) { const c = s < 0 ? '#3f7fc4' : '#d9782b'; mark(s * 25.9, 0, .16, 38, c); for (let z = -18; z <= 18; z += 2) mark(s * 28, z, 2.2, .1, c); } for (let x = -20; x <= 20; x += 2.4) { mark(x, 10.6, 1.3, .12, '#d9b23a'); mark(-x, -10.6, 1.3, .12, '#d9b23a'); }
   put(merge(marks), paint, false);
   }
-  { // sky, sun glow and a far skyline
-    const sky = new T.SphereGeometry(200, 32, 20), p = sky.attributes.position, c = new Float32Array(p.count * 3), low = lin('#ffd9a8'), mid = lin('#b9cfe6'), top = lin('#4f8fd0'), glow = lin('#fff2cf'), sd = sun.position.clone().normalize(), t = new T.Color();
-    for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)).normalize(), h = Math.max(0, v.y); t.copy(low).lerp(mid, Math.min(1, h * 4)).lerp(top, Math.min(1, Math.max(0, h * 1.5 - .15))).lerp(glow, Math.max(0, v.dot(sd)) ** 18 * .9); t.toArray(c, i * 3); }
-    sky.setAttribute('color', new T.BufferAttribute(c, 3)); scene.add(new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, toneMapped: false })));
-    if (!world) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26; far.push(piece(unit, ['#8d8078', '#a08e80', '#76706e'][i % 3], Math.cos(a) * r, h / 2, Math.sin(a) * r, 0, a, 0, 9 + rnd() * 12, h, 9 + rnd() * 9)); } put(merge(far), paint, false); }
-  }
+  if (!world) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26, w = 9 + rnd() * 12, d = 9 + rnd() * 9, X = Math.cos(a) * r, Z = Math.sin(a) * r; far.push(piece(rect(d, h, w), ['#9c958c', '#a89f93', '#8b8a88'][i % 3], X, h / 2, Z, 0, -a)); for (let f = 1; f < h / 3.2; f++) far.push(piece(unit, '#4f5a63', X - Math.cos(a) * d * .5, f * 3.2, Z - Math.sin(a) * d * .5, 0, -a, 0, .12, 1.5, w * .86)); } put(merge(far), paint, false); }
   renderer.shadowMap.needsUpdate = true;
 
   /* ---- weapons: -z is the muzzle ---- */
-  const tube = (r, l, s = 12) => new T.CylinderGeometry(r, r, l, s).rotateX(Math.PI / 2), B = (x, y, z, w, h, d, c, rx = 0) => piece(unit, c, x, y, z, rx, 0, 0, w, h, d), dk = '#24262a', md = '#3b3f45', tan = '#8f7650', wd = '#7a4a24';
-  const sight = (y, z) => [B(0, y, z, .05, .02, .1, dk), piece(tube(.028, .1), dk, 0, y + .042, z), piece(tube(.021, .104), '#5a1a14', 0, y + .042, z)];
+  const tube = (r, l, s = 18) => new T.CylinderGeometry(r, r, l, s).rotateX(Math.PI / 2), B = (x, y, z, w, h, d, c, rx = 0) => piece(chamfer(w, h, d), c, x, y, z, rx), dk = '#1d1f22', md = '#34383d', lt = '#6d7276', tan = '#8a7452', wd = '#6d4123', od = '#4a5340', ring = (r, t, c, x, y, z, ry = Math.PI / 2) => piece(new T.TorusGeometry(r, t, 8, 18), c, x, y, z, 0, ry);
+  const rail = (y, z0, z1, w = .024) => { const L = [B(0, y, (z0 + z1) / 2, w, .01, z1 - z0, dk)]; for (let z = z0 + .008; z < z1; z += .02) L.push(B(0, y + .008, z, w, .009, .011, dk)); return L; }, slots = (x, y, z0, n, c, gap = .035) => Array.from({ length: n }, (_, i) => B(x, y, z0 - i * gap, .004, .014, .022, c)), bolts = (...p) => p.map(([x, y, z]) => piece(new T.CylinderGeometry(.006, .006, .006, 10).rotateZ(Math.PI / 2), lt, x, y, z)), guard = (y, z) => [ring(.03, .004, dk, 0, y, z), B(0, y + .004, z - .004, .008, .03, .008, lt, .25)];
+  const sight = (y, z) => [B(0, y, z, .04, .018, .07, dk), piece(tube(.03, .085), dk, 0, y + .04, z), piece(tube(.033, .012), md, 0, y + .04, z - .04), piece(tube(.033, .012), md, 0, y + .04, z + .04), piece(tube(.024, .088), '#6a1512', 0, y + .04, z), piece(new T.CylinderGeometry(.012, .012, .02, 12).rotateZ(Math.PI / 2), md, .036, y + .045, z)];
+  const barrel = (z0, z1, r, y, c = dk) => piece(tube(r, z0 - z1), c, 0, y, (z0 + z1) / 2), mag = (z, y, n, h, c, lean = .09) => Array.from({ length: n }, (_, i) => B(0, y - i * h, z - i * i * lean * .055 - i * .006, .027, h * 1.06, .062, c, .1 + i * lean * .7));
   const GUN = [
-    [B(0, .02, -.06, .05, .085, .34, md), B(0, .03, -.32, .046, .06, .26, tan), piece(tube(.012, .3), dk, 0, .035, -.55), piece(tube(.019, .07), dk, 0, .035, -.7), B(0, -.09, -.13, .034, .17, .06, dk, .28), B(0, -.075, .06, .036, .13, .045, tan, -.35), B(0, .015, .19, .036, .05, .18, dk), B(0, -.01, .28, .04, .12, .05, tan), B(0, .07, -.1, .03, .014, .42, dk), ...sight(.08, -.06)],
-    [B(0, .02, -.05, .05, .08, .3, dk), piece(tube(.011, .14), md, 0, .03, -.26), piece(tube(.024, .12), dk, 0, .03, -.36), B(0, -.1, -.14, .03, .2, .045, md, .08), B(0, -.075, .06, .034, .12, .04, dk, -.3), B(0, .02, .16, .02, .03, .2, md), B(0, 0, .26, .034, .1, .03, dk), ...sight(.065, -.04)],
-    [B(0, .02, 0, .046, .08, .24, md), piece(tube(.017, .56), dk, 0, .04, -.38), piece(tube(.017, .44), md, 0, .002, -.33), B(0, 0, -.3, .054, .054, .17, wd), B(0, -.06, .1, .036, .1, .05, wd, -.5), B(0, -.015, .24, .038, .085, .22, wd, -.12), B(0, -.02, .35, .04, .11, .02, dk), B(0, .068, -.64, .008, .02, .01, '#c9a227')],
-    [B(0, .02, 0, .044, .07, .36, '#46513f'), piece(tube(.013, .66), dk, 0, .035, -.48), piece(tube(.024, .09), dk, 0, .035, -.83), B(0, -.01, -.18, .05, .05, .32, '#46513f'), B(0, -.065, .1, .036, .12, .05, '#46513f', -.4), B(0, -.005, .27, .04, .09, .24, '#46513f'), B(0, .05, .28, .036, .03, .14, '#3a4435'), B(0, -.06, -.02, .03, .07, .09, dk), piece(tube(.026, .24), dk, 0, .105, -.03), piece(tube(.036, .07), dk, 0, .105, -.17), piece(tube(.033, .06), dk, 0, .105, .1), piece(tube(.03, .074), '#38507a', 0, .105, -.17), B(0, .072, -.03, .02, .03, .12, dk)],
-    [B(0, .03, -.06, .03, .038, .2, md), B(0, .008, -.05, .028, .02, .17, dk), B(0, -.045, .015, .03, .1, .045, dk, -.2), piece(tube(.008, .03), '#111', 0, .035, -.17)]
+    [B(0, .032, -.02, .042, .05, .25, md), B(0, -.008, .01, .038, .045, .18, md), ...bolts([.02, -.004, .06], [.02, -.004, -.05], [-.02, .02, .03]), B(.0215, .036, -.05, .004, .022, .062, lt), B(.026, .05, .055, .012, .01, .028, dk), ...rail(.062, -.14, .1), B(0, .03, -.27, .05, .054, .24, tan), ...slots(.0255, .04, -.18, 6, dk), ...slots(-.0255, .04, -.18, 6, dk), ...slots(.0255, .02, -.18, 6, dk), ...slots(-.0255, .02, -.18, 6, dk), ...rail(.062, -.385, -.16), barrel(-.36, -.66, .0095, .032), B(0, .05, -.43, .02, .034, .03, dk), B(0, .075, -.43, .006, .03, .008, dk), barrel(-.63, -.735, .0145, .032, md), ...[-.655, -.68, -.705].map(z => ring(.0145, .0025, dk, 0, .032, z, 0)), ...mag(-.085, -.05, 5, .036, dk), ...guard(-.04, .03), B(0, -.085, .075, .032, .11, .044, tan, -.34), barrel(.21, .1, .014, .03, dk), B(0, .022, .225, .034, .06, .13, tan), B(0, -.012, .255, .03, .07, .07, tan, .1), B(0, .012, .295, .036, .125, .014, dk), ...sight(.078, -.05)],
+    [B(0, .032, -.03, .044, .05, .24, dk), B(0, -.006, .0, .038, .04, .16, md), ...bolts([.02, -.004, .05], [.02, -.004, -.06]), B(.0225, .036, -.05, .004, .02, .055, lt), ...rail(.061, -.15, .08), B(0, .02, -.18, .046, .056, .11, md), ...slots(.0235, .02, -.145, 3, dk), ...slots(-.0235, .02, -.145, 3, dk), barrel(-.23, -.29, .011, .033), barrel(-.27, -.42, .0215, .033, md), ...[-.29, -.33, -.37, -.41].map(z => ring(.0215, .0022, dk, 0, .033, z, 0)), B(0, -.095, -.095, .026, .17, .042, md, .05), B(0, -.18, -.1, .03, .012, .047, dk, .05), ...guard(-.036, -.012), B(0, -.08, .05, .032, .105, .04, dk, -.28), B(-.012, .034, .17, .008, .012, .2, lt), B(.012, .034, .17, .008, .012, .2, lt), B(0, .01, .272, .034, .1, .018, dk), ...sight(.076, -.045)],
+    [B(0, .025, 0, .044, .068, .22, md), ...bolts([.022, .0, .05], [.022, .0, -.05]), B(.0225, .03, -.01, .004, .026, .075, lt), barrel(-.1, -.66, .0155, .042), barrel(-.1, -.58, .0165, .004, md), barrel(-.56, -.6, .019, .004, lt), B(0, .024, -.56, .02, .04, .016, dk), B(0, .004, -.3, .052, .05, .17, wd), ...Array.from({ length: 7 }, (_, i) => B(0, -.018, -.235 - i * .021, .05, .012, .009, '#4d2c16')), ...guard(-.036, .045), B(0, -.05, .1, .034, .09, .046, wd, -.6), B(0, -.012, .2, .037, .07, .17, wd, -.1), B(0, -.024, .305, .039, .108, .09, wd, -.05), B(0, -.026, .356, .041, .118, .016, dk), piece(new T.SphereGeometry(.0055, 10, 8), '#d8b04a', 0, .063, -.645), ...[-.03, -.01, .01, .03].map(z => piece(tube(.0095, .014).rotateY(Math.PI / 2), '#a83428', -.03, .03, z))],
+    [B(0, .012, .0, .046, .05, .36, od), barrel(.12, -.14, .017, .045, md), B(0, .004, -.22, .046, .04, .26, od), barrel(-.14, -.8, .0115, .045), barrel(-.78, -.885, .0185, .045, md), ...[-.805, -.835, -.865].map(z => B(0, .045, z, .04, .012, .012, dk)), piece(new T.CylinderGeometry(.005, .005, .055, 10).rotateZ(Math.PI / 2), lt, .035, .045, .085), piece(new T.SphereGeometry(.011, 12, 10), dk, .062, .04, .085), B(0, -.055, -.02, .03, .065, .085, dk), ...guard(-.03, .055), B(0, -.06, .115, .036, .11, .048, od, -.42), B(0, .004, .24, .042, .06, .19, od), B(0, -.034, .28, .036, .045, .11, od, .16), B(0, .05, .24, .036, .024, .13, od), B(0, -.008, .348, .044, .115, .02, dk), ...rail(.066, -.09, .07), ...[-.055, .035].map(z => B(0, .085, z, .034, .036, .018, dk)), barrel(.1, -.12, .0165, .115), barrel(-.11, -.2, .0285, .115), barrel(.1, .155, .024, .115), piece(tube(.0265, .004), '#3f5f8f', 0, .115, -.2), piece(new T.CylinderGeometry(.014, .014, .03, 14), md, 0, .14, -.01), piece(new T.CylinderGeometry(.014, .014, .03, 14).rotateZ(Math.PI / 2), md, .026, .115, -.01), ...[-1, 1].map(k => piece(chamfer(.012, .2, .012), dk, k * .03, -.09, -.32, 0, 0, k * .22))],
+    [B(0, .037, -.055, .028, .034, .195, md), ...[.012, .021, .03, .039].map(z => B(0, .037, z - .02, .0295, .024, .004, dk)), B(0, .012, -.045, .026, .022, .17, dk), B(.0142, .043, -.055, .003, .014, .04, lt), barrel(-.14, -.165, .0075, .037, lt), B(0, .058, -.145, .005, .008, .008, '#ddd'), B(0, .058, .032, .018, .009, .01, dk), ...guard(-.012, -.025), B(0, -.045, .018, .029, .1, .046, dk, -.2), B(0, -.098, .032, .031, .01, .05, md, -.2)]
   ].map(merge);
   const MUZZLE = [-.74, -.42, -.67, -.88, -.18], FORE = [[-.02, 0, -.32], [-.01, -.06, -.16], [0, -.02, -.3], [0, -.03, -.24], [-.01, -.04, .02]];
 
