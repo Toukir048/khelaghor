@@ -14,7 +14,7 @@ for n,s in (('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192))
 P
 javac -nowarn -source 8 -target 8 -bootclasspath $J -d out/c $(find src -name '*.java') 2>&1 | grep -v warning || true
 dalvik-exchange --dex --min-sdk-version=21 --output=out/classes.dex out/c
-aapt package -f -M AndroidManifest.xml -S res -A assets -I $J --min-sdk-version 21 --target-sdk-version 34 --version-code $1 --version-name $2 -0 mp3 -0 webp -0 png -F out/a.apk
+aapt package -f -M AndroidManifest.xml -S res -A assets -I $J --min-sdk-version 21 --target-sdk-version 34 --version-code $1 --version-name $2 -0 mp3 -0 webp -0 png -0 glb -F out/a.apk
 (cd out && aapt add a.apk classes.dex >/dev/null); zipalign -f 4 out/a.apk out/b.apk
 [ -f key.jks ] || keytool -genkeypair -keystore key.jks -alias khelaghor -keyalg RSA -keysize 3072 -validity 12000 -storepass "$(cat pass 2>/dev/null || (openssl rand -hex 12 | tee pass))" -dname "CN=Khelaghor, O=Toukir048, C=BD" 2>&1 | tail -1
 apksigner sign --ks key.jks --ks-pass file:pass --min-sdk-version 21 --out Khelaghor.apk out/b.apk; apksigner verify --print-certs --min-sdk-version 21 -v Khelaghor.apk | head -8; ls -la Khelaghor.apk; aapt dump badging Khelaghor.apk | grep -E "package|sdkV|target|launch|permission"

@@ -3,6 +3,7 @@
 Ten browser games in plain HTML, CSS and JavaScript. No build step.
 
 - Highway rush, a 3D car game with coins and a garage
+- Itkhola, a 3D island of blocks to dig, build and fly over, with a survival mode where ghosts come out at night, and rooms for up to 4 friends to build together
 - Ogniboloy, a 3D shooter in first or third person with sliding, four maps (container yard, old town, green village, and the full map Sonar Char where 18 players drop in by parachute), a button layout you can arrange, and three modes (team battle, free for all, battle royale): 2 to 4 players online with room codes, bots can fill the rest
 - Lukochuri, a 3D hide and seek for 2 to 6 players online: hiders become things and have two lives, seekers use radar and punch, and a counter leap freezes a seeker. Three maps, bots
 - Head ball, 3D football against the computer, 2 players on one device, or up to 4 players online with a room code
@@ -40,6 +41,9 @@ Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then
 `app/Khelaghor.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). Its source is in `android/`.
 
 ## Credits
+
+Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) and generated patterns.
+
 
 - Trees and bushes are grown with [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT), which also supplies the leaf, grass and stone pictures and models; bark, stone blocks and floor boards are CC0 ambientCG, the path is CC0 Poly Haven
 - Surfaces in `textures` are baked from [Open 3D Engine](https://github.com/o3de/o3de) reference materials (Apache 2.0 or MIT) and CC0 pictures from Poly Haven and ambientCG; the sky is a CC0 Poly Haven HDRI

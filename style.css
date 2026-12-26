@@ -226,3 +226,18 @@ nav small{display:block}
 .tdm .pad.swap{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 64px);width:52px;height:52px}.tdm .pad.swap svg{width:74%;height:74%}
 .arena>.picks{left:50%;bottom:calc(var(--b) + 92px);transform:translateX(-50%);display:flex;gap:6px}.arena>.picks[hidden]{display:none}.tdm .picks .pad.card,.tdm .picks .pad.card:last-child{width:78px;height:56px;opacity:1}
 a.plain:not([hidden]){display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+/* Itkhola */
+.itk .hotbar{left:50%;bottom:calc(var(--b) + 2px);transform:translateX(-50%);display:flex;gap:4px}
+.itk .pad.cell{position:relative;pointer-events:auto;width:46px;height:46px;border-radius:9px;background:#0c0f1499}.itk .pad.cell i{position:absolute;inset:3px;background:center/contain no-repeat}.itk .pad.cell b,.thing b{position:absolute;right:3px;bottom:0;font-size:13px;font-weight:800;color:#fff}
+.itk .pad.cell.held{border:3px solid #ffd45c;background:#3a3216b0}
+.itk .cross.dot::after{background:#fff;box-shadow:0 0 0 1px #000a}
+.itk .pad.fire{right:calc(var(--r) + 66px);bottom:calc(var(--b) + 40px)}.itk .pad.ads{right:calc(var(--r) + 74px);bottom:calc(var(--b) + 130px);width:62px;height:62px}.itk .pad.jump{right:calc(var(--r) - 4px);bottom:calc(var(--b) + 34px);width:60px;height:60px}.itk .pad.down{right:calc(var(--r) - 2px);bottom:calc(var(--b) + 104px);width:54px;height:54px}.itk .pad.flyer{right:calc(var(--r) - 2px);bottom:calc(var(--b) + 168px);width:50px;height:50px}
+.itk .pad.sack{right:calc(var(--r) + 52px);top:var(--t);width:42px;height:42px;border-radius:9px}
+.itk .hearts{left:50%;bottom:calc(var(--b) + 56px);transform:translateX(-50%);display:flex;gap:2px}.hearts i{position:relative;width:19px;height:19px;color:#0009}.hearts svg{position:absolute;inset:0;width:100%;height:100%}.hearts svg+svg{color:#ff4b43;clip-path:inset(0 calc(100% - var(--f,100%)) 0 0)}
+.itk .clock{left:var(--l);top:var(--t);font-weight:800;font-size:18px}.itk .names{left:var(--l);top:calc(var(--t) + 26px);font-size:14px;max-width:40%}
+.itk .wet{inset:0;background:radial-gradient(#1f7d8a40,#0b3f4ab0)}.itk .tip{top:18%}
+.itk .mid.bag{width:min(640px,calc(100% - 24px))}.things{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:7px;width:100%}.mid .things button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:78px;padding:6px 4px;font-size:13px;line-height:1.1}.things p{grid-column:1/-1}
+.thing{position:relative;flex:none;width:44px;height:44px;background:center/contain no-repeat}.thing svg{width:100%;height:100%}.thing.t0{color:#c98f4e}.thing.t1{color:#b9bfc6}.thing.t2{color:#e39a62}
+.mid .things .recipe{flex-direction:row;grid-column:span 2;text-align:left;gap:8px;min-height:56px}.recipe b,.recipe small{display:block}.recipe .thing b{display:inline}.recipe small{font-weight:500;opacity:.85;text-transform:lowercase}.mid .things button:disabled{opacity:.45}
+.mid .guns button[aria-pressed=true]{background:var(--mango);color:var(--plum)}
+@media(max-width:700px),(max-height:360px){.itk .pad.cell{width:41px;height:41px}.itk .hearts{bottom:calc(var(--b) + 50px)}}
