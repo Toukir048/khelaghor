@@ -206,3 +206,10 @@ nav small{display:block}
 @media (max-height:600px) and (orientation:landscape){.cabinet.full.wide .bezel:has(.ludo){width:min(66vw,calc(100svh + 154px))!important}
 .full.wide .ludo{display:grid;grid-template-columns:86px minmax(0,1fr) 86px;gap:6px}.full.wide .lrow{display:contents}.full.wide .lboard{grid-area:1/2/3/3;align-self:center}
 .full.wide .corner{max-width:none;flex-direction:column;justify-content:center;text-align:center;gap:4px;align-self:stretch;margin:4px 0}.full.wide .corner>div{max-width:100%}.full.wide .c1{grid-area:1/1}.full.wide .c0{grid-area:2/1}.full.wide .c2{grid-area:1/3}.full.wide .c3{grid-area:2/3}}
+
+/* first person */
+.tdm.fp .pad.prone{display:none}.tdm.fp .pad.crouch{right:calc(var(--r) - 2px);width:58px;height:58px}.tdm.fp .pad.reload{right:calc(var(--r) + 66px)}
+.cross.dot i{display:none}.cross.dot::after{content:"";position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ff3b30;box-shadow:0 0 5px #ff3b30}
+.dmg{left:calc(50% + 26px);top:calc(50% - 40px);font-size:22px;font-weight:800;color:#fff;opacity:0;text-shadow:0 1px 3px #000}.dmg.on{opacity:1}.dmg.head{color:#ffd83a}
+.tdm .hp i{box-shadow:inset 0 -4px 0 -1px #0000}.tdm .hp::after{content:"";position:absolute;left:0;bottom:-7px;height:4px;width:var(--a,0%);max-width:100%;border-radius:2px;background:#4aa3ff}
+.arena .pad[hidden]{display:none}
