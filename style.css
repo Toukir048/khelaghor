@@ -221,3 +221,8 @@ nav small{display:block}
 .arena .editbar{top:10px;left:50%;transform:translateX(-50%);width:auto;max-width:min(430px,56%);padding:9px 12px;gap:7px;z-index:6}.erow{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center}.editbar .main{min-width:90px;font-size:17px}
 .step{display:flex;align-items:center;background:#0004;border-radius:12px}.step span{min-width:92px;text-align:center;font-weight:700}.step button{min-width:44px;font-size:21px}
 .editing .scope,.editing .hurt,.editing .dir,.editing .mid:not(.editbar){display:none!important}
+
+/* changing weapons */
+.tdm .pad.swap{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 64px);width:52px;height:52px}.tdm .pad.swap svg{width:74%;height:74%}
+.arena>.picks{left:50%;bottom:calc(var(--b) + 92px);transform:translateX(-50%);display:flex;gap:6px}.arena>.picks[hidden]{display:none}.tdm .picks .pad.card,.tdm .picks .pad.card:last-child{width:78px;height:56px;opacity:1}
+a.plain:not([hidden]){display:inline-flex;align-items:center;color:inherit;text-decoration:none}

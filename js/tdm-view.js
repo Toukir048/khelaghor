@@ -2,9 +2,9 @@
 // world(kit): draws another map in place of the container yard.
 function createTDMView(world) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
-  const renderer = new T.WebGLRenderer({ antialias: !phone || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ antialias: !Store.get('fast', false), powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  const fast = Store.get('fast', false); let ratio = fast ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, phone ? 1.6 : 2);
+  const fast = Store.get('fast', false); let ratio = fast ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 2);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); Surfaces.sky(renderer, scene);
   scene.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .12));
   const sun = new T.DirectionalLight('#ffe2bd', 4.3); sun.position.set(-26, 38, 22); sun.castShadow = true; sun.shadow.mapSize.setScalar(fast ? 1024 : phone ? 2048 : 4096);
@@ -229,7 +229,7 @@ function createTDMView(world) {
     const t = performance.now() / 900; for (const g of lying.values()) { g.userData.rotation.y = t + g.position.x; g.userData.position.y = .58 + Math.sin(t * 2 + g.position.z) * .05; }
   };
 
-  let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
+  let frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
   let slow = 0;
   return {
     canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, get load() { return { ...renderer.info.render }; }, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
@@ -238,8 +238,8 @@ function createTDMView(world) {
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {
-      Surfaces.wind.value = performance.now() / 1000;
-      if (dt > .026) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && ratio > .85) { ratio = Math.max(.8, ratio * .82); slow = 0; size(W, H); }
+      Surfaces.wind.value = performance.now() / 1000; if (!world && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
+      const least = fast ? .8 : phone ? 1.4 : 1; if (dt > .03) slow++; else slow = Math.max(0, slow - .5); if (slow > 90 && ratio > least + .02) { ratio = Math.max(least, ratio * .88); slow = 0; size(W, H); }
       for (const q of men.values()) q.seen = false; for (const s of list) pose(s, dt); for (const [id, q] of men) if (!q.seen) { drop(q); men.delete(id); }
       balls.forEach((b, i) => { const n = nades[i]; b.visible = !!n; if (n) b.position.set(n[1], n[2], n[3]); });
       for (let i = live.length - 1; i >= 0; i--) { const m = live[i], u = m.userData; u.t += dt * 190; if (u.t > u.l) { m.visible = false; live.splice(i, 1); continue; } const len = Math.min(5, u.l - u.t); m.scale.set(1, 1, Math.max(.01, len)); dirv.copy(u.b).sub(u.a).normalize(); m.position.copy(u.a).addScaledVector(dirv, u.t + len / 2); m.quaternion.setFromUnitVectors(V(0, 0, 1), dirv); }

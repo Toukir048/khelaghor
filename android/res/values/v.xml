@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">Khelaghor</string><color name="back">#ff2b0f33</color>
+<style name="Game" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/back</item><item name="android:windowFullscreen">true</item><item name="android:statusBarColor">@color/back</item><item name="android:navigationBarColor">@color/back</item></style></resources>

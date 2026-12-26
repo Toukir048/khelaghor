@@ -104,6 +104,8 @@
   const gfx = () => { $('gfx').textContent = 'Graphics: ' + (Store.get('fast', false) ? 'Fast' : 'High'); };
   $('gfx').onclick = () => { Store.set('fast', !Store.get('fast', false)); gfx(); open(game.id); }; gfx();
   $('voices').onclick = () => { play?.pause?.(); Voices.open(api.audio); };
+  // The app is offered on Android phones only, and not inside the app itself.
+  $('apk').hidden = !/Android/i.test(navigator.userAgent) || /; wv\)/.test(navigator.userAgent);
   let armed = 0;
   $('clear').onclick = () => {
     if (!armed) { $('clear').textContent = 'Tap again to clear'; armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear saved data'; }, 3000); return; }

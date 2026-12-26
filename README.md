@@ -35,8 +35,13 @@ Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 
 Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then add its script tag to `index.html` before `js/app.js`.
 
+## Android app
+
+`app/Khelaghor.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). Its source is in `android/`.
+
 ## Credits
 
+- Trees and bushes are grown with [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT), which also supplies the leaf, grass and stone pictures and models; bark, stone blocks and floor boards are CC0 ambientCG, the path is CC0 Poly Haven
 - Surfaces in `textures` are baked from [Open 3D Engine](https://github.com/o3de/o3de) reference materials (Apache 2.0 or MIT) and CC0 pictures from Poly Haven and ambientCG; the sky is a CC0 Poly Haven HDRI
 - Characters and running motions: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, reduced in size and recoloured, licence in `models`
 - Bangla voices: computer-made with the Bangla VITS voices by [mobassir94](https://github.com/mobassir94/comprehensive-bangla-tts), Apache 2.0, then acted out with Praat (pitch and timing)

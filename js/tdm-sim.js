@@ -134,7 +134,7 @@ const TDM = (() => {
       const spots = mode ? Array.from({ length: 22 }, () => { const [x, z] = mid(FREE[Math.floor(rand() * FREE.length)]); return { x, z, n: 0 }; }) : [-10, -6, -2, 2, 6, 10].map(z => ({ x: s * (HX - 2 - Math.abs(z) % 4 * .3), z, n: 0 }));
       for (const t of spots) t.n = Math.min(mode ? 45 : 30, ...foes.map(q => Math.hypot(q.x - t.x, q.z - t.z))) - (mates.some(q => Math.hypot(q.x - t.x, q.z - t.z) < 1.5) ? 40 : 0) + rand() * 4;
       const t = spots.sort((a, b) => b.n - a.n)[0];
-      Object.assign(p, { x: t.x, y: 0, z: t.z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, prone: false, run: false, slide: 0, rest: 0, lc: 0, yaw: mode ? Array.from({ length: 12 }, (_, n) => n * Math.PI / 6).map(a => [ray([t.x, 1.5, t.z], dirOf(a, 0), 25) + rand() * 3, a]).sort((a, b) => b[0] - a[0])[0][1] : p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, alive: true, slot: 0, main: mode === 2 ? -1 : p.want, armor: 0, mag: [mode === 2 ? 0 : GUNS[p.want].mag, GUNS[4].mag], cd: 0, load: 0, wait: 0, shield: mode === 2 ? 5 : 2, nades: mode === 2 ? 1 : 2, hurt: -9, life: (p.life || 0) + 1 });
+      Object.assign(p, { x: t.x, y: 0, z: t.z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, prone: false, run: false, slide: 0, rest: 0, lc: 0, yaw: mode ? Array.from({ length: 12 }, (_, n) => n * Math.PI / 6).map(a => [ray([t.x, 1.5, t.z], dirOf(a, 0), 25) + rand() * 3, a]).sort((a, b) => b[0] - a[0])[0][1] : p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, alive: true, slot: 0, main: mode === 2 ? -1 : p.want, armor: 0, clip: {}, mag: [mode === 2 ? 0 : GUNS[p.want].mag, GUNS[4].mag], cd: 0, load: 0, wait: 0, shield: mode === 2 ? 5 : 2, nades: mode === 2 ? 1 : 2, hurt: -9, life: (p.life || 0) + 1 });
       p.in.yaw = p.yaw; p.in.pitch = 0; p.ai = { path: [], think: rand(), see: 0, foe: null, miss: 0, missP: 0, strafe: 1, burst: 0, nade: 4 + rand() * 8 };
     };
     const neat = n => Math.max(0, Math.min(3, Math.floor(n) || 0));
@@ -222,7 +222,8 @@ const TDM = (() => {
       for (const p of g.players) {
         if (!p.alive) { if (mode === 2) continue; p.wait -= dt; if (p.wait <= 0) spawn(p); continue; }
         if (mode === 2 && Math.hypot(p.x, p.z) > zone(g.time)) { p.hurt = g.time; p.burn = (p.burn || 0) + dt; if (p.burn > .5) { p.burn = 0; p.hp -= g.time > 80 ? 7 : 4; if (p.hp <= 0) { kill(p, null, 6, false); if (g.over) return; continue; } emit('h', -1, p.id, 4, 0); } }
-        if (p.bot) think(p, dt); const i = p.in; p.fp = !!i.fp; p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); p.ads = !!i.ads && !p.load; move(p, { ...i, ads: p.ads }, dt);
+        if (p.bot) think(p, dt); const i = p.in; p.fp = !!i.fp;
+        if (mode !== 2 && !p.bot && p.main >= 0 && p.want !== p.main) { p.clip[p.main] = p.mag[0]; p.main = p.want; p.mag[0] = p.clip[p.main] ?? GUNS[p.main].mag; p.cd = Math.max(p.cd, .45); if (!p.slot) p.load = 0; }   // another weapon, with the bullets it had p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); p.ads = !!i.ads && !p.load; move(p, { ...i, ads: p.ads }, dt);
         p.shield -= dt; p.cd -= dt; if (mode === 2) grab(p); else if (g.time - p.hurt > 5 && p.hp < 100) p.hp = Math.min(100, p.hp + 18 * dt);
         if (p.main >= 0 && i.s !== p.slot) { p.slot = i.s ? 1 : 0; p.load = 0; p.cd = .4; }
         const w = GUNS[gunOf(p)], at = gunOf(p) === 4 ? 1 : 0;
