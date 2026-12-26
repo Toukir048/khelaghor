@@ -45,7 +45,7 @@ function createTDMView(world) {
   const unit = new T.BoxGeometry(1, 1, 1), sized = {};
   // a plain box whose surface keeps its real-world scale
   const rect = (w, h, d) => sized[[w, h, d]] ||= (() => { const g = new T.BoxGeometry(w, h, d), n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) { const sx = Math.abs(n.getX(i)) > .5, sy = Math.abs(n.getY(i)) > .5; u.setXY(i, u.getX(i) * (sx ? d : w) / 1.7 + w, u.getY(i) * (sy ? d : h) / 1.7 + h); } return g; })();
-  if (world) world({ T, V, scene, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }); else {
+  const kit = { T, V, scene, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }, village = !world && TDM.shown === 2; if (world) world(kit); else if (village) Land.village(kit); else {
   /* ---- the yard ---- */
   const town = TDM.shown === 1, lists = { house: [], box: [], crate: [], wall: [], bits: [], drum: [] }, TINT = ['#a8402e', '#2c5f92', '#b9762a', '#3a7463', '#8a929a', '#7e3340'];
   const bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(rect(w, h, d), col, x, y, z));
@@ -57,7 +57,7 @@ function createTDMView(world) {
       for (const s of [-1, 1]) for (const o of [-.75, -.3, .3, .75]) long ? bar(cx + s * (w / 2 + .03), y + 1.3, cz + o, .05, 2.3, .05, '#d9d5cc') : bar(cx + o, y + 1.3, cz + s * (d / 2 + .03), .05, 2.3, .05, '#d9d5cc');
     }
     else if (b.k === 'house') {
-      const tint = ['#e8cfa4', '#d9b08c', '#cfd3c4', '#e3c0a8', '#c9d0d6'][(b.c || 0) % 5], shut = ['#3f6f8a', '#7a4a2c', '#4f7a55'][(b.c || 0) % 3], H = b.y1; lists.house.push(block(b, 0, H, tint, 2.6)); bar(cx, H + .12, cz, w + .3, .24, d + .3, '#b59a78'); bar(cx, .25, cz, w + .08, .5, d + .08, '#8f7a63');
+      const tint = ['#e8cfa4', '#d9b08c', '#cfd3c4', '#e3c0a8', '#c9d0d6'][(b.c || 0) % 5], shut = ['#3f6f8a', '#7a4a2c', '#4f7a55'][(b.c || 0) % 3], H = b.y1; lists.house.push(block(b, 0, H, tint, 3.6)); bar(cx, H + .12, cz, w + .3, .24, d + .3, '#b59a78'); bar(cx, .25, cz, w + .08, .5, d + .08, '#8f7a63');
       for (const [px, pz, nx, nz, len] of [[cx, b.z0, 0, -1, w], [cx, b.z1, 0, 1, w], [b.x0, cz, -1, 0, d], [b.x1, cz, 1, 0, d]]) { const n = Math.max(1, Math.floor(len / 2.3)), at = (o, y, ww, hh, dd, c, out) => bar(px + nx * out + (nx ? 0 : o), y, pz + nz * out + (nx ? o : 0), nx ? dd : ww, hh, nx ? ww : dd, c);
         for (let f = 0; f * 2.5 + 1.9 < H - .6; f++) for (let i = 0; i < n; i++) { const o = (i + .5) * len / n - len / 2, y = f * 2.5 + 1.75; if (!f && i === (b.c || 0) % n) { at(o, 1.05, 1.15, 2.1, .08, '#4a3324', .02); at(o, 2.14, 1.4, .14, .16, '#b59a78', .04); at(o + .4, 1.05, .06, .06, .1, '#d8b04a', .05); if ((b.c || 0) % 2) lists.bits.push(piece(rect(nx ? 1 : 1.9, .05, nx ? 1.9 : 1), ['#b8402c', '#2c5f92'][(b.c >> 1) % 2], px + nx * .5 + (nx ? 0 : o), 2.45, pz + nz * .5 + (nx ? o : 0), nz * .28, 0, -nx * .28)); } else { at(o, y, .95, 1.15, .06, '#b59a78', .02); at(o, y, .78, .98, .08, '#27323a', .02); at(o, y, .05, .98, .1, '#b59a78', .02); for (const e of [-1, 1]) at(o + e * .68, y, .4, 1.1, .06, shut, .04); } } }
       const tx = cx + w * .22, tz = cz - d * .2; lists.drum.push(piece(new T.CylinderGeometry(.7, .75, 1.3, 20), '#3f4a55', tx, H + .95, tz), piece(new T.CylinderGeometry(.2, .7, .25, 20), '#4d5a66', tx, H + 1.72, tz)); bar(cx - w * .3, H + 1.1, cz + d * .25, .05, 2, .05, '#777'); bar(cx - w * .3, H + 1.9, cz + d * .25, .8, .04, .04, '#777');
@@ -72,13 +72,13 @@ function createTDMView(world) {
   for (const [x, z] of [[-29.5, -19.5], [29.5, 19.5], [-29.5, 19.5], [29.5, -19.5], [0, 20.4], [0, -20.4]]) { bar(x, 5.5, z, .22, 11, .22, '#5c5750'); bar(x, 11, z, 2.2, .5, .5, '#4a463f'); for (const o of [-.7, 0, .7]) bar(x + o, 10.95, z - Math.sign(z) * .28, .5, .36, .06, '#fff3cf'); }
   for (const s of [-1, 1]) { const x = s * 17, z = s * 34, c = '#d9822b'; for (const o of [-9, 9]) for (const q of [-3, 3]) bar(x + o, 11, z + q, 1, 22, 1, c); bar(x, 22, z, 34, 1.6, 1.4, c); bar(x, 19, z, 3, 2.4, 3, '#4c4f55'); bar(x, 13, z, .12, 12, .12, '#333'); bar(x, 6.5, z, 6, 2.6, 2.5, TINT[s + 1]); for (const q of [-3, 3]) bar(x, 14, z + q, 18, .8, .6, c); } }
   else { for (let x = -30; x <= 30; x += 5) for (const s of [-1, 1]) bar(x, 5.1, s * 20.1, 1.6, .5, .6, '#b59a78'); for (const [x, z, a] of [[-6, 0, 1], [9, 5, 0], [-9, -6, 0]]) for (let i = 0; i < 14; i++) { const u = i / 13, y = 4.9 - Math.sin(u * Math.PI) * .7, o = (u - .5) * 11; bar(x + (a ? 0 : o), y, z + (a ? o : 0), a ? .03 : .34, .34, a ? .34 : .03, ['#c8452f', '#e0a92e', '#2f7f6d', '#e9e2d2'][i % 4]); } }
-  if (lists.house.length) put(merge(lists.house), Surfaces.mat('plaster')); if (lists.box.length) put(merge(lists.box), Surfaces.mat('steel', { paint: true, metalness: .12, envMapIntensity: .7 })); put(merge(lists.crate), Surfaces.mat('crate')); put(merge(lists.wall), Surfaces.mat('concrete')); put(merge(lists.bits), paint); put(merge(lists.drum), metal);
-  const floor = new T.Mesh(new T.PlaneGeometry(200, 200), Surfaces.mat(town ? 'mud' : 'yard', { repeat: 50 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  if (lists.house.length) put(merge(lists.house), Surfaces.mat('stucco', { paint: true })); if (lists.box.length) put(merge(lists.box), Surfaces.mat('steel', { paint: true, metalness: .12, envMapIntensity: .7 })); put(merge(lists.crate), Surfaces.mat('crate')); put(merge(lists.wall), Surfaces.mat('concrete')); put(merge(lists.bits), paint); put(merge(lists.drum), metal);
+  Land.dress(kit, town);
   const marks = []; const mark = (x, z, w, d, c) => marks.push(piece(unit, c, x, .006, z, 0, 0, 0, w, .004, d));
   if (!town) for (const s of [-1, 1]) { const c = s < 0 ? '#3f7fc4' : '#d9782b'; mark(s * 25.9, 0, .16, 38, c); for (let z = -18; z <= 18; z += 2) mark(s * 28, z, 2.2, .1, c); } if (!town) for (let x = -20; x <= 20; x += 2.4) { mark(x, 10.6, 1.3, .12, '#d9b23a'); mark(-x, -10.6, 1.3, .12, '#d9b23a'); }
   if (marks.length) put(merge(marks), paint, false);
   }
-  if (!world) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26, w = 9 + rnd() * 12, d = 9 + rnd() * 9, X = Math.cos(a) * r, Z = Math.sin(a) * r; far.push(piece(rect(d, h, w), ['#9c958c', '#a89f93', '#8b8a88'][i % 3], X, h / 2, Z, 0, -a)); for (let f = 1; f < h / 3.2; f++) far.push(piece(unit, '#4f5a63', X - Math.cos(a) * d * .5, f * 3.2, Z - Math.sin(a) * d * .5, 0, -a, 0, .12, 1.5, w * .86)); } put(merge(far), paint, false); }
+  if (!world && !village) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26, w = 9 + rnd() * 12, d = 9 + rnd() * 9, X = Math.cos(a) * r, Z = Math.sin(a) * r; far.push(piece(rect(d, h, w), ['#9c958c', '#a89f93', '#8b8a88'][i % 3], X, h / 2, Z, 0, -a)); for (let f = 1; f < h / 3.2; f++) far.push(piece(unit, '#4f5a63', X - Math.cos(a) * d * .5, f * 3.2, Z - Math.sin(a) * d * .5, 0, -a, 0, .12, 1.5, w * .86)); } put(merge(far), paint, false); }
   renderer.shadowMap.needsUpdate = true;
 
   /* ---- weapons: -z is the muzzle ---- */
@@ -232,12 +232,13 @@ function createTDMView(world) {
   let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
   let slow = 0;
   return {
-    canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
+    canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, get load() { return { ...renderer.info.render }; }, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
     flinch(id) { const q = men.get(id); if (q) { q.ouch = 1; q.side = Math.random() < .5 ? -1 : 1; } }, toss(id) { const q = men.get(id); if (q) { q.toss = 1; q.hot = .9; } },
     muzzle: id => men.get(id)?.muzzle, puff: (x, y, z, head) => spray(V(x, y, z), head ? 14 : 7, head ? '#ffd76a' : '#b8372c', 3),
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {
+      Surfaces.wind.value = performance.now() / 1000;
       if (dt > .026) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && ratio > .85) { ratio = Math.max(.8, ratio * .82); slow = 0; size(W, H); }
       for (const q of men.values()) q.seen = false; for (const s of list) pose(s, dt); for (const [id, q] of men) if (!q.seen) { drop(q); men.delete(id); }
       balls.forEach((b, i) => { const n = nades[i]; b.visible = !!n; if (n) b.position.set(n[1], n[2], n[3]); });

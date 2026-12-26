@@ -3,8 +3,8 @@
 const TDM = (() => {
   let HX = 30, HZ = 20;                                      // half the size of the current map
   const RAD0 = .4, TALL = 1.8, LOW = 1.25, FLAT = .5, GOAL = 40, LENGTH = 360, TEAM = 4, SOLO = 20;
-  const MODES = ['Team battle', 'Free for all', 'Battle royale'], MAPS = ['Container yard', 'Old town'];   // the safe circle of a battle royale: metres from the middle at a given time
-  const zone = t => Math.max(3, 37 - Math.max(0, t - 18) * .34);
+  const MODES = ['Team battle', 'Free for all', 'Battle royale'], MAPS = ['Container yard', 'Old town', 'Green village'];   // the safe circle of a battle royale: metres from the middle at a given time
+  const zone = t => Math.max(3, Math.hypot(HX, HZ) + 1 - Math.max(0, t - 18) * (HX > 40 ? .44 : .34));
   const GUNS = [
     { name: 'Rifle', dmg: 24, wait: .1, mag: 30, load: 2, spread: .016, kick: .011, n: 1, zoom: 48, auto: true },
     { name: 'SMG', dmg: 17, wait: .07, mag: 35, load: 1.6, spread: .026, kick: .007, n: 1, zoom: 54, auto: true },
@@ -29,15 +29,36 @@ const TDM = (() => {
     ['drum', -8.8, 7.3, .7, .7, 1], ['drum', -24, 13, .7, .7, 1], ['drum', -23.2, 13.3, .7, .7, 1], ['drum', -11, -6.4, .7, .7, 1], ['drum', -6.4, -13.6, .7, .7, 1],
     ['step', -4.85, 0, .5, 3, .275], ['step', -4.35, 0, .5, 3, .55], ['step', -3.85, 0, .5, 3, .825]
   ];
-  const BOXES = [], lay = (half, middle) => {
-    const list = [], add = (k, x, z, w, d, h, c) => list.push({ k, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: 0, y1: h, c });
-    add(...middle, 0); half.forEach(([k, x, z, w, d, h], i) => { add(k, x, z, w, d, h, i * 2 + 1); add(k, -x, -z, w, d, h, i * 2 + 2); });
-    for (const s of [-1, 1]) { add('edge', s * 30.5, 0, 1, 42, 5); add('edge', 0, s * 20.5, 62, 1, 5); } return list;
+  // Green village: houses you can walk into. An entry may end with the height its underside starts at.
+  const wallRun = (k, along, x, z, len, h, gaps) => {       // one wall with doors (d) and windows (w) cut out of it
+    const out = [], T = .26, put = (a, b, y0, y1) => { if (b - a > .02) { const m = (a + b) / 2; out.push(along ? [k, x + m, z, b - a, T, y1, y0] : [k, x, z + m, T, b - a, y1, y0]); } }; let at = -len / 2;
+    for (const [t, o] of [...gaps].sort((a, b) => a[1] - b[1])) { const g = t === 'd' ? 2 : 1.3; put(at, o - g / 2, 0, h); if (t === 'w') put(o - g / 2, o + g / 2, 0, 1); put(o - g / 2, o + g / 2, 2.2, h); at = o + g / 2; } put(at, len / 2, 0, h); return out;
   };
-  const LAID = [lay(HALF, ['box', 0, 0, 2.5, 6, 5.2]), lay(TOWN, ['deck', 0, 0, 7.2, 6, 1.1])];
+  const home = (x, z, w, d, turn = 0, h = 3) => [
+    ...wallRun('home', true, x, z - d / 2, w, h, turn ? [['w', -w / 4], ['w', w / 4]] : [['d', -w / 5], ['w', w / 4]]), ...wallRun('home', true, x, z + d / 2, w, h, turn ? [['w', -w / 4], ['w', w / 4]] : [['w', -w / 4], ['d', w / 5]]),
+    ...wallRun('home', false, x - w / 2, z, d + .26, h, turn ? [['d', d / 6]] : [['w', 0]]), ...wallRun('home', false, x + w / 2, z, d + .26, h, turn ? [['d', -d / 6]] : [['w', 0]]),
+    ['roof', x, z, w + .9, d + .9, h + .2, h], ['table', x + (turn ? 0 : -w / 2 + 1), z + (turn ? -d / 2 + .9 : d / 2 - 1), turn ? 2 : 1.1, turn ? 1 : 1.5, .8]
+  ];
+  const HOMES = [[-22, -14, 10, 8, 0], [-20, 12, 9, 7, 1], [-36, -1, 8, 9, 0], [-6, -24, 9, 7, 1], [-37, 24, 8, 7, 0]];
+  const VILLAGE = [
+    ...HOMES.flatMap(h => home(...h)),
+    ['fence', -29, -20.5, 8, .16, 1.1], ['fence', -33, -16.8, .16, 7.4, 1.1], ['fence', -29, 18, 7, .16, 1.1], ['fence', -12.6, 14.5, .16, 6, 1.1], ['fence', -30.5, 9, .16, 7, 1.1], ['fence', -14, -27.5, 6, .16, 1.1], ['fence', -41.5, 16, 6, .16, 1.1],
+    ['stone', -13.5, -5.5, 5, .55, 1.05], ['stone', -9.5, 6.2, .55, 4.6, 1.05], ['stone', -28.6, 2.6, .55, 5, 1.05], ['stone', -43.2, -10, 5, .55, 1.05], ['stone', -3, 14, 5.4, .55, 1.05], ['stone', -15, 21.5, .55, 5, 1.05],
+    ['sand', -7.5, -3, 2.6, .8, 1], ['sand', -42, 6, .8, 2.8, 1], ['sand', -27.5, 30, 2.8, .8, 1], ['sand', -15.6, -20.5, .8, 2.6, 1],
+    ['car', -14.5, 1.2, 4.3, 1.9, 1.5], ['car', -33.5, 13.4, 1.9, 4.3, 1.5], ['hay', -25.5, 23, 1.5, 1.5, 1.5], ['hay', -27.2, 22.6, 1.5, 1.5, 1.5], ['hay', -4.5, 7.8, 1.5, 1.5, 1.5], ['hay', -31, -28, 1.5, 1.5, 1.5], ['hay', -29.4, -28.5, 1.5, 1.5, 1.5],
+    ['rock', -43.6, -22, 3, 2.4, 2], ['rock', -9.5, 29, 2.6, 2.2, 1.7], ['rock', -26, -29.5, 2.2, 2, 1.5], ['rock', -6, -12.8, 2.4, 2, 1.7], ['rock', -43.5, 12, 2, 2.4, 1.6], ['rock', -13, -11.6, 1.7, 1.5, 1.2],
+    ['crate', -15.8, -9.6, 1.2, 1.2, 1.15], ['crate', -14.4, 9.2, 1.2, 1.2, 1.15], ['crate', -30.6, -4.6, 1.2, 1.2, 1.15], ['crate', -.8, -18.6, 1.2, 1.2, 1.15], ['drum', -16.2, -17.4, .7, .7, 1], ['drum', -15.4, -17.9, .7, .7, 1], ['drum', -31.2, 21.2, .7, .7, 1],
+    ...[[-10, -8.6], [-26, -7], [-29, 6.5], [-12, 18.4], [-23, 19], [-41, -14.5], [-31.5, -24], [-18.5, -31], [-1.8, -31.5], [-10.5, 24], [-20, 30], [-33, 31.5], [-44.5, 30.5], [-41.8, 1], [-3.6, 20.4], [-13, -15.4], [-44.8, -31], [-7, 11.2], [-24.6, 3.8]].map(([x, z]) => ['tree', x, z, .5, .5, 6])
+  ];
+  const BOXES = [], lay = (half, middle, hx = 30, hz = 20) => {
+    const list = [], add = (k, x, z, w, d, h, y0, c) => list.push({ k, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0, y1: h, c });
+    middle.forEach(([k, x, z, w, d, h, y0 = 0]) => add(k, x, z, w, d, h, y0, 0)); half.forEach(([k, x, z, w, d, h, y0 = 0], i) => { add(k, x, z, w, d, h, y0, i * 2 + 1); add(k, -x, -z, w, d, h, y0, i * 2 + 2); });
+    for (const s of [-1, 1]) { add('edge', s * (hx + .5), 0, 1, hz * 2 + 2, 5, 0); add('edge', 0, s * (hz + .5), hx * 2 + 2, 1, 5, 0); } return list;
+  };
+  const LAID = [lay(HALF, [['box', 0, 0, 2.5, 6, 5.2]]), lay(TOWN, [['deck', 0, 0, 7.2, 6, 1.1]]), lay(VILLAGE, [...home(0, 0, 9, 7, 1), ['tree', 6.5, 5.5, .5, .5, 6], ['tree', -6.5, -5.5, .5, .5, 6]], 48, 36)], SIZE = [[30, 20], [30, 20], [48, 36]];
   // Other games can borrow the movement and shooting on a map of their own.
   const world = (list = LAID[0], hx = 30, hz = 20) => { BOXES.length = 0; BOXES.push(...list); HX = hx; HZ = hz; };
-  let shown = 0; const map = n => { shown = LAID[n] ? n : 0; world(LAID[shown]); grid(); };
+  let shown = 0; const map = n => { shown = LAID[n] ? n : 0; world(LAID[shown], ...SIZE[shown]); grid(); };
 
   /* ---- geometry ---- */
   const dirOf = (yaw, pitch) => { const c = Math.cos(pitch); return [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]; };
@@ -88,9 +109,9 @@ const TDM = (() => {
   }
 
   /* ---- bot paths on a one-metre grid ---- */
-  const GW = 60, GH = 40, cell = (x, z) => Math.max(0, Math.min(GW - 1, Math.floor(x + 30))) + GW * Math.max(0, Math.min(GH - 1, Math.floor(z + 20))), mid = c => [c % GW - 29.5, Math.floor(c / GW) - 19.5];
+  let GW = 60, GH = 40; const cell = (x, z) => Math.max(0, Math.min(GW - 1, Math.floor(x + GW / 2))) + GW * Math.max(0, Math.min(GH - 1, Math.floor(z + GH / 2))), mid = c => [c % GW - GW / 2 + .5, Math.floor(c / GW) - GH / 2 + .5];
   let open = [], FREE = [];
-  function grid() { open = Array.from({ length: GW * GH }, (_, c) => { const [x, z] = mid(c); return !BOXES.some(b => x > b.x0 - .45 && x < b.x1 + .45 && z > b.z0 - .45 && z < b.z1 + .45); }); FREE = open.flatMap((o, c) => o ? [c] : []); }
+  function grid() { GW = HX * 2; GH = HZ * 2; open = Array.from({ length: GW * GH }, (_, c) => { const [x, z] = mid(c); return !BOXES.some(b => b.y0 < 1.8 && x > b.x0 - .45 && x < b.x1 + .45 && z > b.z0 - .45 && z < b.z1 + .45); }); FREE = open.flatMap((o, c) => o ? [c] : []); }
   function path(ax, az, bx, bz) {
     const start = cell(ax, az), end = cell(bx, bz), from = new Int32Array(GW * GH).fill(-1), q = [end]; from[end] = end;
     for (let n = 0; n < q.length; n++) {                      // search backwards, so "from" points towards the goal
@@ -106,11 +127,11 @@ const TDM = (() => {
 
   /* ---- match: people = [{ id, team, gun, who, bot }] ---- */
   function create(people, level = 'Normal', { mode = 0, goal = mode === 1 ? SOLO : GOAL } = {}) {
-    const rand = Math.random, skill = LEVELS[level] || LEVELS.Normal, g = { mode, time: 0, left: mode === 2 ? 170 : LENGTH, score: [0, 0], over: false, win: -1, nades: [], events: [], players: [], loot: [] };
+    const rand = Math.random, skill = LEVELS[level] || LEVELS.Normal, g = { mode, time: 0, left: mode === 2 ? HX > 40 ? 220 : 170 : LENGTH, score: [0, 0], over: false, win: -1, nades: [], events: [], players: [], loot: [] };
     let ev = 0; const hist = [], emit = (...e) => g.events.push([++ev, ...e].concat()) && (g.events[g.events.length - 1].at = g.time);
     const spawn = p => {
       const s = p.team ? 1 : -1, foes = g.players.filter(q => q.alive && q.team !== p.team), mates = g.players.filter(q => q.alive && q !== p);
-      const spots = mode ? Array.from({ length: 22 }, () => { const [x, z] = mid(FREE[Math.floor(rand() * FREE.length)]); return { x, z, n: 0 }; }) : [-10, -6, -2, 2, 6, 10].map(z => ({ x: s * (28 - Math.abs(z) % 4 * .3), z, n: 0 }));
+      const spots = mode ? Array.from({ length: 22 }, () => { const [x, z] = mid(FREE[Math.floor(rand() * FREE.length)]); return { x, z, n: 0 }; }) : [-10, -6, -2, 2, 6, 10].map(z => ({ x: s * (HX - 2 - Math.abs(z) % 4 * .3), z, n: 0 }));
       for (const t of spots) t.n = Math.min(mode ? 45 : 30, ...foes.map(q => Math.hypot(q.x - t.x, q.z - t.z))) - (mates.some(q => Math.hypot(q.x - t.x, q.z - t.z) < 1.5) ? 40 : 0) + rand() * 4;
       const t = spots.sort((a, b) => b.n - a.n)[0];
       Object.assign(p, { x: t.x, y: 0, z: t.z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, prone: false, run: false, slide: 0, rest: 0, lc: 0, yaw: mode ? Array.from({ length: 12 }, (_, n) => n * Math.PI / 6).map(a => [ray([t.x, 1.5, t.z], dirOf(a, 0), 25) + rand() * 3, a]).sort((a, b) => b[0] - a[0])[0][1] : p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, alive: true, slot: 0, main: mode === 2 ? -1 : p.want, armor: 0, mag: [mode === 2 ? 0 : GUNS[p.want].mag, GUNS[4].mag], cd: 0, load: 0, wait: 0, shield: mode === 2 ? 5 : 2, nades: mode === 2 ? 1 : 2, hurt: -9, life: (p.life || 0) + 1 });
@@ -121,7 +142,7 @@ const TDM = (() => {
     g.players.forEach(spawn); const left = () => g.players.filter(p => p.alive).length;
     const gunOf = p => p.slot || p.main < 0 ? 4 : p.main;
     // battle royale: everyone lands with a pistol; weapons (0 to 3), armour (5) and first aid (6) lie about
-    if (mode === 2) { const spots = []; for (let n = 0; n < 900 && spots.length < 26; n++) { const c = mid(FREE[Math.floor(rand() * FREE.length)]); if (spots.every(o => Math.hypot(o[0] - c[0], o[1] - c[1]) > 4.5)) spots.push(c); } g.loot = spots.map(([x, z], n) => ({ id: n, x, z, k: [0, 1, 5, 2, 6, 0, 3, 1, 5, 6][n % 10] })); }
+    if (mode === 2) { const spots = []; for (let n = 0; n < 900 && spots.length < (HX > 40 ? 46 : 26); n++) { const c = mid(FREE[Math.floor(rand() * FREE.length)]); if (spots.every(o => Math.hypot(o[0] - c[0], o[1] - c[1]) > 4.5)) spots.push(c); } g.loot = spots.map(([x, z], n) => ({ id: n, x, z, k: [0, 1, 5, 2, 6, 0, 3, 1, 5, 6][n % 10] })); }
     const grab = p => { for (const l of g.loot) { if (Math.hypot(l.x - p.x, l.z - p.z) > .9 || p.y > .6) continue; if (l.k < 4 && p.main < 0) { p.main = l.k; p.mag[0] = GUNS[l.k].mag; p.load = 0; p.cd = .4; } else if (l.k === 5 && p.armor < 40) p.armor = 60; else if (l.k === 6 && p.hp < 90) p.hp = Math.min(100, p.hp + 60); else continue; emit('p', p.id, l.k); l.id = -1; } g.loot = g.loot.filter(l => l.id >= 0); };
     const kill = (v, by, gun, head) => {
       v.alive = false; v.hp = 0; v.deaths++; v.wait = 3; v.place = left() + 1; if (by && by !== v && by.team !== v.team) { by.kills++; if (!mode) g.score[by.team]++; }
@@ -226,6 +247,6 @@ const TDM = (() => {
     });
     return g;
   }
-  return { MODES, MAPS, zone, map, get shown() { return shown; }, hitBox, world, height, TALL, LOW, GOAL, TEAM, GUNS, LEVELS, BOXES, create, move, ray, dirOf, eye, shoulder, clearLine };
+  return { MODES, MAPS, HOMES, zone, map, get size() { return [HX, HZ]; }, get shown() { return shown; }, hitBox, world, height, TALL, LOW, GOAL, TEAM, GUNS, LEVELS, BOXES, create, move, ray, dirOf, eye, shoulder, clearLine };
 })();
 if (typeof module !== 'undefined') module.exports = TDM;

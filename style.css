@@ -213,3 +213,11 @@ nav small{display:block}
 .dmg{left:calc(50% + 26px);top:calc(50% - 40px);font-size:22px;font-weight:800;color:#fff;opacity:0;text-shadow:0 1px 3px #000}.dmg.on{opacity:1}.dmg.head{color:#ffd83a}
 .tdm .hp i{box-shadow:inset 0 -4px 0 -1px #0000}.tdm .hp::after{content:"";position:absolute;left:0;bottom:-7px;height:4px;width:var(--a,0%);max-width:100%;border-radius:2px;background:#4aa3ff}
 .arena .pad[hidden]{display:none}
+
+/* arranging the buttons */
+.arena .gone{display:none!important}.editing .gone{display:flex!important;opacity:.25!important}.editing .map.gone{display:block!important}
+.editing .pad,.editing .stick,.editing .hp,.editing .map,.editing .gunbar{pointer-events:auto;outline:2px dashed #ffffff8c;outline-offset:3px;transition:none}.editing .chosen{outline:3px solid #ffd45c!important}
+.editing .score,.editing .feed,.editing .cross,.editing .tip{display:none!important}
+.arena .editbar{top:10px;left:50%;transform:translateX(-50%);width:auto;max-width:min(430px,56%);padding:9px 12px;gap:7px;z-index:6}.erow{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center}.editbar .main{min-width:90px;font-size:17px}
+.step{display:flex;align-items:center;background:#0004;border-radius:12px}.step span{min-width:92px;text-align:center;font-weight:700}.step button{min-width:44px;font-size:21px}
+.editing .scope,.editing .hurt,.editing .dir,.editing .mid:not(.editbar){display:none!important}
