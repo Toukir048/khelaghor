@@ -17,7 +17,13 @@ const Voices = (() => {
     ['lose', 'Lose', 'ইশ! হাইরা গেলাম রে!'],
     ['goal', 'Goal', 'গোল! গোল! গোল!'],
     ['miss', 'Missed the goal', 'ইশ! অল্পের জন্য!'],
-    ['kick', 'Kick-off', 'খেলা শুরু!']
+    ['kick', 'Kick-off', 'খেলা শুরু!'],
+    ['six', 'Ludo: rolled a 6', 'ছক্কা! ছক্কা!'],
+    ['cut', 'Ludo: cut a piece', 'গুটি কাইটা দিলাম!'],
+    ['ouch', 'Ludo: my piece was cut', 'হায় হায়! আমার গুটি!'],
+    ['home', 'Ludo: piece is home', 'গুটি ঘরে উঠছে!'],
+    ['bite', 'Bitten by a snake', 'ওরে বাবা! সাপে খাইছে!'],
+    ['climb', 'Climbed a ladder', 'মই পাইছি! উপরে উঠি!']
   ], RATE = 22050, MAX = 4, own = new Map(), ready = new Map();   // kind -> [Float32Array] and the same as sound buffers
   let db = null;
   const store = (mode, fn) => (db ||= new Promise((ok, no) => { const q = indexedDB.open('khelaghor-voices', 1); q.onupgradeneeded = () => q.result.createObjectStore('v'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); })).then(d => new Promise((ok, no) => { const t = d.transaction('v', mode), q = fn(t.objectStore('v')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }));
@@ -62,7 +68,7 @@ const Voices = (() => {
     const unpack = () => { const f = el('input', { type: 'file', accept: '.json,application/json' }); f.onchange = async () => { try { const p = JSON.parse(await f.files[0].text()); if (p.khelaghor !== 1 || p.rate !== RATE) throw 0; let n = 0; for (const [k] of LIST) { const l = p.voices?.[k]; if (!Array.isArray(l)) continue; const v = l.slice(0, 5).map(s => { const b = atob(s), u = new Uint8Array(b.length & ~1); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer).slice(0, RATE * MAX); }).filter(a => a.length); if (v.length) { own.set(k, v); await keep(k); n += v.length; } } draw(); say(n + ' voices added.'); } catch { say('This is not a Khelaghor voice pack.'); } }; f.click(); };
     const use = btn('', () => { Store.set('voices', !Store.get('voices', true)); name(); }), name = () => { use.textContent = 'My voices: ' + (Store.get('voices', true) ? 'On' : 'Off'); }; name();
     const close = () => { rec?.stop(); try { playing?.stop(); } catch { /* ended */ } removeEventListener('keydown', key, true); box.remove(); box = null; document.body.classList.remove('locked'); document.getElementById('voices')?.focus(); }, key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    box = el('div', { className: 'voices' }, el('div', { className: 'vtop' }, el('h2', { textContent: 'My voices' }), btn('Close', () => close(), 'main')), el('p', { textContent: 'Record your own voice or a friend\'s, or choose a clip from your phone. The battle, hide and seek and head ball games will play it. It stays on this device.' }), el('div', { className: 'vbtns' }, use, btn('Save voice pack', pack), btn('Open voice pack', unpack)), note, rows);
+    box = el('div', { className: 'voices' }, el('div', { className: 'vtop' }, el('h2', { textContent: 'My voices' }), btn('Close', () => close(), 'main')), el('p', { textContent: 'Record your own voice or a friend\'s, or choose a clip from your phone. The battle, hide and seek, head ball, Ludo and snakes and ladders games will play it. It stays on this device.' }), el('div', { className: 'vbtns' }, use, btn('Save voice pack', pack), btn('Open voice pack', unpack)), note, rows);
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'My voices'); addEventListener('keydown', key, true); document.body.append(box); document.body.classList.add('locked'); loaded.then(() => box && draw()); box.querySelector('.main').focus();
   };
   const clear = () => { own.clear(); ready.clear(); return store('readwrite', s => s.clear()).catch(() => {}); };

@@ -59,7 +59,7 @@ const People = (() => {
   }
 
   /* ---- Bangla voices ---- */
-  const LINES = {fire: 5, hurt: 5, kill: 4, head: 2, down: 2, load: 1, nade: 1, tuki: 2, come: 1, found: 1, safe: 1, start: 1, win: 2, lose: 2, goal: 2, miss: 2, kick: 1}, clips = {}, lastAt = {}, lastN = {}; let now = null;
+  const LINES = {fire: 5, hurt: 5, kill: 4, head: 2, down: 2, load: 1, nade: 1, tuki: 2, come: 1, found: 1, safe: 1, start: 1, win: 2, lose: 2, goal: 2, miss: 2, kick: 1, six: 2, cut: 3, ouch: 2, home: 2, bite: 2, climb: 2}, clips = {}, lastAt = {}, lastN = {}; let now = null;
   const clip = (ac, k) => clips[k] ||= fetch(`audio/${k}.mp3?v=9`).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { delete clips[k]; return null; });
   // rank: a more urgent line cuts off a less urgent one. gap: seconds before the same kind of line may repeat.
   const say = async (ac, sex, kind, { rank = 1, gap = 5, volume = 1, pan = 0 } = {}) => {
