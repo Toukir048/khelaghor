@@ -223,7 +223,8 @@ const TDM = (() => {
         if (!p.alive) { if (mode === 2) continue; p.wait -= dt; if (p.wait <= 0) spawn(p); continue; }
         if (mode === 2 && Math.hypot(p.x, p.z) > zone(g.time)) { p.hurt = g.time; p.burn = (p.burn || 0) + dt; if (p.burn > .5) { p.burn = 0; p.hp -= g.time > 80 ? 7 : 4; if (p.hp <= 0) { kill(p, null, 6, false); if (g.over) return; continue; } emit('h', -1, p.id, 4, 0); } }
         if (p.bot) think(p, dt); const i = p.in; p.fp = !!i.fp;
-        if (mode !== 2 && !p.bot && p.main >= 0 && p.want !== p.main) { p.clip[p.main] = p.mag[0]; p.main = p.want; p.mag[0] = p.clip[p.main] ?? GUNS[p.main].mag; p.cd = Math.max(p.cd, .45); if (!p.slot) p.load = 0; }   // another weapon, with the bullets it had p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); p.ads = !!i.ads && !p.load; move(p, { ...i, ads: p.ads }, dt);
+        if (mode !== 2 && !p.bot && p.main >= 0 && p.want !== p.main) { p.clip[p.main] = p.mag[0]; p.main = p.want; p.mag[0] = p.clip[p.main] ?? GUNS[p.main].mag; p.cd = Math.max(p.cd, .45); if (!p.slot) p.load = 0; }   // another weapon, with the bullets it had
+        p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); p.ads = !!i.ads && !p.load; move(p, { ...i, ads: p.ads }, dt);
         p.shield -= dt; p.cd -= dt; if (mode === 2) grab(p); else if (g.time - p.hurt > 5 && p.hp < 100) p.hp = Math.min(100, p.hp + 18 * dt);
         if (p.main >= 0 && i.s !== p.slot) { p.slot = i.s ? 1 : 0; p.load = 0; p.cd = .4; }
         const w = GUNS[gunOf(p)], at = gunOf(p) === 4 ? 1 : 0;
