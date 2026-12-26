@@ -48,7 +48,7 @@ const People = (() => {
     };
     const hands = {}; for (const s of ['L', 'R']) { const h = B[s + ' Hand'], w = V(), f = find(s + ' Finger2').getWorldPosition(V()).sub(h.rp).normalize(), t = find(s + ' Finger0').getWorldPosition(V()).sub(h.rp); t.addScaledVector(f, -t.dot(f)).normalize(); hands[s] = { h, f, t, w }; }
     const hand = (s, fingers, thumb) => aimBone(hands[s].h, hands[s].f, hands[s].t, fingers, thumb);
-    const curl = (s, a, thumb = .3) => { for (let f = 0; f < 5; f++) for (const j of ['', '1', '2']) { const o = find(`${s} Finger${f}${j}`); if (!o) continue; o.userData.rest ||= o.quaternion.clone(); o.quaternion.copy(o.userData.rest).multiply(t1.setFromAxisAngle(V(0, 0, 1), (f ? a * (j ? 1 : .75) : thumb))); } };
+    const curl = (s, a, thumb = .3) => { for (let f = 0; f < 5; f++) for (const j of ['', '1', '2']) { const o = find(`${s} Finger${f}${j}`); if (!o) continue; o.userData.rest ||= o.quaternion.clone(); o.quaternion.copy(o.userData.rest).multiply(t1.setFromAxisAngle(V(0, 0, 1), (f ? (a[f - 1] ?? a) * (j ? 1 : .75) : thumb))); } };
     const sample = (clip, phase, w = 1) => {                // mix a motion-capture clip into the pose; phase runs 0 to 1
       const c = moves.clips[clip], n = c.rows.length, f = ((phase % 1) + 1) % 1 * n, i = Math.floor(f), a = c.rows[i % n], b = c.rows[(i + 1) % n], k = f - i, r = B[''], put = (o, at) => { t1.set(a[at], a[at + 1], a[at + 2], a[at + 3]); t2.set(b[at], b[at + 1], b[at + 2], b[at + 3]); t1.slerp(t2, k); w === 1 ? o.lq.copy(t1) : o.lq.slerp(t1, w); };
       const y = (a[0] + (b[0] - a[0]) * k) / (clip.endsWith('f') ? .9194 : .8952) * hipY; r.lp.y = w === 1 ? y : r.lp.y + (y - r.lp.y) * w; put(r, 1); moves.bones.forEach((m, j) => put(B[m], 5 + j * 4));
@@ -63,11 +63,12 @@ const People = (() => {
   const clip = (ac, k) => clips[k] ||= fetch(`audio/${k}.mp3?v=9`).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { delete clips[k]; return null; });
   // rank: a more urgent line cuts off a less urgent one. gap: seconds before the same kind of line may repeat.
   const say = async (ac, sex, kind, { rank = 1, gap = 5, volume = 1, pan = 0 } = {}) => {
-    if (!ac || !LINES[kind]) return; const t = performance.now() / 1000; if (t - (lastAt[kind] ?? -99) < gap || now && now.until > t && now.rank >= rank) return; lastAt[kind] = t; const mine = { rank, until: t + 1.4 }, old = now; now = mine;
+    if (!ac || !LINES[kind] || !Voices.on) return; const t = performance.now() / 1000; if (t - (lastAt[kind] ?? -99) < gap || now && now.until > t && now.rank >= rank) return; lastAt[kind] = t; const mine = { rank, until: t + 1.4 }, old = now; now = mine;
     let n = 1 + Math.floor(Math.random() * LINES[kind]); if (n === lastN[kind]) n = n % LINES[kind] + 1; lastN[kind] = n;   // not the same line twice running
     const own = await Voices.take(ac, kind), b = own || await clip(ac, `${sex}_${kind}${n}`); if (!b || now !== mine) return; try { old?.node?.stop(); } catch { /* ended */ }
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; if (!own) s.playbackRate.value = .97 + Math.random() * .06; g.gain.value = volume; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(ac.destination); } else g.connect(ac.destination); s.start(); mine.node = s; mine.until = performance.now() / 1000 + b.duration;
   };
   const warm = (ac, sex, kinds) => { if (ac) for (const k of kinds) for (let i = 1; i <= LINES[k]; i++) clip(ac, `${sex}_${k}${i}`); };
+  addEventListener('khelaghor-voice', () => { if (!Voices.on) { try { now?.node?.stop(); } catch { /* ended */ } now = null; } });
   return { CAST, load, libs: base, make, say, warm };
 })();

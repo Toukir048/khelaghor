@@ -66,7 +66,15 @@ public class Main extends Activity {
     });
     setContentView(web);
     offline = !online();
-    if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
+    open();
+  }
+
+  /** Always asks the site for its newest page, so an old saved copy is never played. */
+  void open() {
+    Map<String, String> h = new HashMap<String, String>();
+    h.put("Cache-Control", "no-cache");
+    h.put("Pragma", "no-cache");
+    web.loadUrl(HOME, h);
   }
 
   boolean online() {
@@ -168,7 +176,6 @@ public class Main extends Activity {
   @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) full(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); full(); }
   @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
   /** Back opens the menu of a running match; twice leaves the app. */

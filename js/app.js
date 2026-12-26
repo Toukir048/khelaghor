@@ -99,6 +99,7 @@
   new ResizeObserver(fit).observe($('options'));
 
   const label = () => { $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); };
+  const vb = Voices.button('plain'); vb.id = 'voice'; $('sound').after(vb);
   $('sound').onclick = () => { sound = !sound; Store.set('sound', sound); label(); beep('tick'); };
   // Fast graphics: fewer pixels and no surface bumps, for phones that feel slow in the 3D games.
   const gfx = () => { $('gfx').textContent = 'Graphics: ' + (Store.get('fast', false) ? 'Fast' : 'High'); };
@@ -112,5 +113,11 @@
     clearTimeout(armed); armed = 0; Store.clear(); Voices.clear(); sound = true; label(); gfx(); open(game.id);
     $('clear').textContent = 'Cleared'; setTimeout(() => { if (!armed) $('clear').textContent = 'Clear saved data'; }, 1500);
   };
+  // A saved copy of the page can be some minutes old. If the site has a newer one, load it once.
+  const mine = /v=(\d+)/.exec(document.querySelector('script[src*="app.js"]')?.src || '')?.[1];
+  if (mine && location.protocol === 'https:') fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+    const next = /app\.js\?v=(\d+)/.exec(t)?.[1]; let tried = ''; try { tried = sessionStorage.getItem('khelaghor-new'); } catch { return; }
+    if (!next || +next <= +mine || tried === next || document.querySelector('.arena')) return; sessionStorage.setItem('khelaghor-new', next); location.reload();
+  }).catch(() => {});
   label(); open(idOf(location.hash) || Store.get('last', 'car'));
 }

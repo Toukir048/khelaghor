@@ -103,7 +103,7 @@ GAMES.push({
 
     /* ---- menu and rooms ---- */
     const stats = () => { const t = Store.get('ludo.stats', {}); api.hud([['Won', t.w || 0], ['Played', t.p || 0]]); };
-    let step = ''; const options = () => { if (phase === 'play') return api.options([{ label: online ? 'Leave game' : 'Menu', run() { online ? quit() : (step = '', menu()); } }]); api.options(kind === 'ludo' && (!room || room.host) && phase !== 'over' ? [['4 pieces', false], ['Quick: 2 pieces', true]].map(([t, v]) => ({ label: t, on: quick === v, run() { quick = v; Store.set('ludo.quick', v); options(); } })) : []); };
+    let step = ''; const options = () => { if (phase === 'play') return api.options([{ label: online ? 'Leave game' : 'Menu', run() { online ? quit() : (step = '', menu()); } }, { label: 'Voices ' + (Voices.on ? 'on' : 'off'), run() { document.getElementById('voice').click(); options(); } }]); api.options(kind === 'ludo' && (!room || room.host) && phase !== 'over' ? [['4 pieces', false], ['Quick: 2 pieces', true]].map(([t, v]) => ({ label: t, on: quick === v, run() { quick = v; Store.set('ludo.quick', v); options(); } })) : []); };
     const picker = () => { const b = [['ludo', 'Ludo'], ['snake', 'Snakes and ladders']].map(([k, t]) => { const x = btn(t, () => { kind = k; Store.set('ludo.kind', k); room ? lobby() : menu(); }); x.setAttribute('aria-pressed', kind === k); return x; }); return el('div', { className: 'row seg' }, ...b); };
     const rules = () => api.hint(kind === 'ludo' ? 'Roll a 6 to bring a piece out. A 6, a cut or a piece home gives another roll. Stars and two pieces together are safe.' : 'Climb the ladders, avoid the snakes, and land exactly on 100. A 6 gives another roll.');
     const menu = (msg = '') => {
