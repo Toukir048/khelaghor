@@ -59,13 +59,14 @@ const People = (() => {
   }
 
   /* ---- Bangla voices ---- */
-  const LINES = { fire: 3, hurt: 3, kill: 2, head: 1, down: 1, load: 1, nade: 1, tuki: 2, come: 1, found: 1, safe: 1, start: 1, win: 1, lose: 1, goal: 2, miss: 1, kick: 1 }, clips = {}, lastAt = {}; let now = null;
-  const clip = (ac, k) => clips[k] ||= fetch(`audio/${k}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { delete clips[k]; return null; });
+  const LINES = {fire: 5, hurt: 5, kill: 4, head: 2, down: 2, load: 1, nade: 1, tuki: 2, come: 1, found: 1, safe: 1, start: 1, win: 2, lose: 2, goal: 2, miss: 2, kick: 1}, clips = {}, lastAt = {}, lastN = {}; let now = null;
+  const clip = (ac, k) => clips[k] ||= fetch(`audio/${k}.mp3?v=9`).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { delete clips[k]; return null; });
   // rank: a more urgent line cuts off a less urgent one. gap: seconds before the same kind of line may repeat.
   const say = async (ac, sex, kind, { rank = 1, gap = 5, volume = 1, pan = 0 } = {}) => {
     if (!ac || !LINES[kind]) return; const t = performance.now() / 1000; if (t - (lastAt[kind] ?? -99) < gap || now && now.until > t && now.rank >= rank) return; lastAt[kind] = t; const mine = { rank, until: t + 1.4 }, old = now; now = mine;
-    const b = await clip(ac, `${sex}_${kind}${1 + Math.floor(Math.random() * LINES[kind])}`); if (!b || now !== mine) return; try { old?.node?.stop(); } catch { /* ended */ }
-    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = volume; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(ac.destination); } else g.connect(ac.destination); s.start(); mine.node = s; mine.until = performance.now() / 1000 + b.duration;
+    let n = 1 + Math.floor(Math.random() * LINES[kind]); if (n === lastN[kind]) n = n % LINES[kind] + 1; lastN[kind] = n;   // not the same line twice running
+    const own = await Voices.take(ac, kind), b = own || await clip(ac, `${sex}_${kind}${n}`); if (!b || now !== mine) return; try { old?.node?.stop(); } catch { /* ended */ }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; if (!own) s.playbackRate.value = .97 + Math.random() * .06; g.gain.value = volume; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(ac.destination); } else g.connect(ac.destination); s.start(); mine.node = s; mine.until = performance.now() / 1000 + b.duration;
   };
   const warm = (ac, sex, kinds) => { if (ac) for (const k of kinds) for (let i = 1; i <= LINES[k]; i++) clip(ac, `${sex}_${k}${i}`); };
   return { CAST, load, libs: base, make, say, warm };
