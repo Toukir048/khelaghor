@@ -2,7 +2,7 @@
 // The room host runs the match; every client runs move() for its own soldier so controls feel instant.
 const TDM = (() => {
   let HX = 30, HZ = 20;                                      // half the size of the current map
-  const RAD0 = .4, TALL = 1.8, LOW = 1.25, GOAL = 40, LENGTH = 360, TEAM = 4;
+  const RAD0 = .4, TALL = 1.8, LOW = 1.25, FLAT = .5, GOAL = 40, LENGTH = 360, TEAM = 4;
   const GUNS = [
     { name: 'Rifle', dmg: 24, wait: .1, mag: 30, load: 2, spread: .016, kick: .011, n: 1, zoom: 48, auto: true },
     { name: 'SMG', dmg: 17, wait: .07, mag: 35, load: 1.6, spread: .026, kick: .007, n: 1, zoom: 54, auto: true },
@@ -45,7 +45,7 @@ const TDM = (() => {
     if (d[1] < 0) { const g = -o[1] / d[1]; if (g >= 0 && g < t) t = g; }
     return t;
   }
-  const height = p => p.tall || (p.crouch ? LOW : TALL);
+  const height = p => p.tall || (p.prone ? FLAT : p.crouch ? LOW : TALL);
   const eye = p => [p.x, p.y + height(p) - .16, p.z];
   // The camera looks along a line beside the head, over the right shoulder. Bullets use the same line.
   function shoulder(p, yaw) { const e = eye(p), r = [Math.cos(yaw), 0, -Math.sin(yaw)], s = Math.max(0, Math.min(.45, ray(e, r, 1) - .22)); return [e[0] + r[0] * s, e[1] + .1, e[2] + r[2] * s]; }
@@ -53,10 +53,11 @@ const TDM = (() => {
 
   function move(p, i, dt) {                                 // rad, tall and fast let a player be another size or speed
     const rad = p.rad || RAD0;
-    const wantLow = !!i.c; if (wantLow || !p.crouch || !BOXES.some(b => p.x > b.x0 - .3 && p.x < b.x1 + .3 && p.z > b.z0 - .3 && p.z < b.z1 + .3 && b.y0 > p.y + .5 && b.y0 < p.y + TALL)) p.crouch = wantLow;
-    const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, s = (p.fast || 1) * (p.crouch ? 2.5 : i.ads ? 2.9 : fy > .5 ? 5.6 : 4.7), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
-    const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? 13 : 3)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k;
-    if (i.j !== p.j) { if (p.ground && i.j > p.j) { p.vy = 5.9; p.ground = false; } p.j = i.j; }
+    const low = +i.c || 0; if (low || !p.crouch && !p.prone || !BOXES.some(b => p.x > b.x0 - .3 && p.x < b.x1 + .3 && p.z > b.z0 - .3 && p.z < b.z1 + .3 && b.y0 > p.y + .5 && b.y0 < p.y + TALL)) { p.crouch = low === 1; p.prone = low === 2; }
+    const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, real = i.run !== undefined, run = p.run = !!i.run && fy > .6 && !low && !p.crouch && !p.prone && !i.ads && !i.f,   // games that send run get sprinting and slower side and back steps
+      s = (p.fast || 1) * (p.prone ? 1.15 : p.crouch ? 2.5 : i.ads ? 2.8 : !real ? fy > .5 ? 5.6 : 4.7 : run ? 6.5 : fy > .5 ? 5 : fy < -.5 ? 3.7 : 4.4), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
+    const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? real ? 8.5 : 13 : 3)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k;
+    if (i.j !== p.j) { if (p.ground && i.j > p.j && !p.prone) { p.vy = 5.9; p.ground = false; } p.j = i.j; }
     p.vy -= 15 * dt; p.x += p.vx * dt; p.z += p.vz * dt;
     const h = height(p);
     for (const b of BOXES) {
@@ -95,7 +96,7 @@ const TDM = (() => {
       const spots = [-10, -6, -2, 2, 6, 10].map(z => ({ x: s * (28 - Math.abs(z) % 4 * .3), z, n: 0 }));
       for (const t of spots) t.n = Math.min(30, ...foes.map(q => Math.hypot(q.x - t.x, q.z - t.z))) - (mates.some(q => Math.hypot(q.x - t.x, q.z - t.z) < 1.5) ? 40 : 0) + rand() * 4;
       const t = spots.sort((a, b) => b.n - a.n)[0];
-      Object.assign(p, { x: t.x, y: 0, z: t.z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, yaw: p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, alive: true, slot: 0, main: p.want, mag: [GUNS[p.want].mag, GUNS[4].mag], cd: 0, load: 0, wait: 0, shield: 2, nades: 2, hurt: -9, life: (p.life || 0) + 1 });
+      Object.assign(p, { x: t.x, y: 0, z: t.z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, prone: false, run: false, yaw: p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, alive: true, slot: 0, main: p.want, mag: [GUNS[p.want].mag, GUNS[4].mag], cd: 0, load: 0, wait: 0, shield: 2, nades: 2, hurt: -9, life: (p.life || 0) + 1 });
       p.in.yaw = p.yaw; p.in.pitch = 0; p.ai = { path: [], think: rand(), see: 0, foe: null, miss: 0, missP: 0, strafe: 1, burst: 0, nade: 4 + rand() * 8 };
     };
     const neat = n => Math.max(0, Math.min(3, Math.floor(n) || 0));
@@ -115,13 +116,14 @@ const TDM = (() => {
       const k = gunOf(p), w = GUNS[k], i = p.in; p.cd = w.wait; p.mag[p.slot]--; p.shield = 0;
       const then = hist.length && i.vt ? hist.reduce((a, b) => Math.abs(b.t - i.vt) < Math.abs(a.t - i.vt) ? b : a) : null;   // aim at what the shooter saw
       const o = shoulder(p, p.yaw), from = eye(p), moving = Math.hypot(p.vx, p.vz) > 1 ? 1.5 : 1, air = p.ground ? 1 : 2.5, ends = [];
-      const sp = i.ads ? k === 3 ? 0 : k === 2 ? w.spread * .75 : w.spread * .25 : w.spread * moving * air * (p.crouch ? .7 : 1);
+      const sp = i.ads ? k === 3 ? 0 : k === 2 ? w.spread * .75 : w.spread * .25 : w.spread * moving * air * (p.prone ? .5 : p.crouch ? .7 : 1);
       const shot = (a, d, max) => {
         let t = ray(a, d, max), who = null, head = false;
         for (const q of g.players) {
-          if (!q.alive || q === p || q.team === p.team) continue; const s = then?.p.get(q.id) || q, h = s.crouch ? LOW : TALL, c = [s.x, s.y + h - .17, s.z];
+          if (!q.alive || q === p || q.team === p.team) continue; const s = then?.p.get(q.id) || q, h = s.prone ? FLAT : s.crouch ? LOW : TALL, c = [s.x, s.y + h - .17, s.z];
           const m = [a[0] - c[0], a[1] - c[1], a[2] - c[2]], b = m[0] * d[0] + m[1] * d[1] + m[2] * d[2], r = m[0] ** 2 + m[1] ** 2 + m[2] ** 2 - .19 ** 2, z = b * b - r;
           if (z > 0) { const u = -b - Math.sqrt(z); if (u > 0 && u < t) { t = u; who = q; head = true; } }
+          if (s.prone) { for (const [back, up] of [[.3, .24], [.65, .22], [1, .2], [1.35, .16]]) { const n = [a[0] - s.x - Math.sin(s.yaw) * back, a[1] - s.y - up, a[2] - s.z - Math.cos(s.yaw) * back], e = n[0] * d[0] + n[1] * d[1] + n[2] * d[2], v = e * e - (n[0] ** 2 + n[1] ** 2 + n[2] ** 2 - .23 ** 2), u = v > 0 ? -e - Math.sqrt(v) : -1; if (u > 0 && u < t) { t = u; who = q; head = false; } } continue; }   // lying: the body stretches out behind the head
           const u = hitBox({ x0: s.x - .3, x1: s.x + .3, z0: s.z - .3, z1: s.z + .3, y0: s.y, y1: s.y + h - .34 }, a, d, t); if (u > 0 && u < t) { t = u; who = q; head = false; }
         }
         return { t, who, head, at: a.map((v, n) => v + d[n] * t) };
@@ -142,7 +144,7 @@ const TDM = (() => {
       for (const p of g.players) { const d = Math.hypot(p.x - n.x, p.y + .9 - n.y, p.z - n.z); if (p.alive && d < 5.5 && clearLine([n.x, n.y + .3, n.z], [p.x, p.y + 1.1, p.z])) hurt(p, 125 * (1 - d / 6.5) * (n.o.bot ? skill.dmg : 1), n.o, 5, false); }
     };
     const think = (p, dt) => {
-      const a = p.ai, i = p.in, e = eye(p); i.f = i.ads = i.c = 0; i.x = i.y = 0; a.think -= dt; a.nade -= dt;
+      const a = p.ai, i = p.in, e = eye(p); i.f = i.ads = i.c = i.run = 0; i.x = i.y = 0; a.think -= dt; a.nade -= dt;
       const sees = q => clearLine(e, [q.x, q.y + height(q) - .3, q.z]);
       if (a.think <= 0) {
         a.think = .25 + rand() * .15;
@@ -157,12 +159,12 @@ const TDM = (() => {
       if (f) {
         const o = shoulder(p, p.yaw), dx = f.x - o[0], dz = f.z - o[2], d = Math.hypot(dx, dz); yaw = Math.atan2(-dx, -dz) + a.miss; pitch = Math.atan2(f.y + height(f) * .68 - o[1], d) + a.missP; a.see += dt;
         const off = Math.abs(Math.atan2(Math.sin(yaw - i.yaw), Math.cos(yaw - i.yaw))); a.burst -= dt; if (a.burst < -.35) a.burst = .5 + rand() * .7;
-        i.f = a.see > skill.react && off < .12 && a.burst > 0 && !a.lost ? 1 : 0; i.ads = d > 10 ? 1 : 0; i.c = d > 14 && a.strafe > 0 && a.see > 1 ? 1 : 0;
+        i.f = a.see > skill.react && off < .12 && a.burst > 0 && !a.lost ? 1 : 0; i.ads = d > 10 ? 1 : 0; i.c = d > 14 && a.strafe > 0 && a.see > 1 ? 1 : 0; if (d > 22 && a.see > 1.2 && p.main === 3) i.c = 2;
         const far = p.main === 2 ? 7 : p.main === 3 ? 26 : 13; i.x = a.strafe * .9; i.y = d > far ? .8 : d < far * .5 ? -.7 : 0;
         if (a.nade < 0 && d > 8 && d < 18) { i.n++; a.nade = 9 + rand() * 9; }
       } else if (a.path.length) {
         while (a.path.length && Math.hypot(a.path[0][0] - p.x, a.path[0][1] - p.z) < .55) a.path.shift();
-        if (a.path.length) { const [x, z] = a.path[0], look = a.path[Math.min(4, a.path.length - 1)], to = Math.atan2(-(x - p.x), -(z - p.z)); yaw = Math.atan2(-(look[0] - p.x), -(look[1] - p.z)); i.y = Math.cos(to - i.yaw); i.x = -Math.sin(to - i.yaw); }
+        if (a.path.length) { const [x, z] = a.path[0], look = a.path[Math.min(4, a.path.length - 1)], to = Math.atan2(-(x - p.x), -(z - p.z)); yaw = Math.atan2(-(look[0] - p.x), -(look[1] - p.z)); i.y = Math.cos(to - i.yaw); i.x = -Math.sin(to - i.yaw); i.run = a.path.length > 5 && Math.abs(i.x) < .5 ? 1 : 0; }
         if (p.mag[p.slot] < GUNS[gunOf(p)].mag * .4 && !p.load) i.r++;
       }
       a.t = (a.t || 0) + dt; if (a.t > 1) { if (Math.hypot(p.x - a.px, p.z - a.pz) < .4 && !f) { a.path = []; i.j++; } a.t = 0; a.px = p.x; a.pz = p.z; }
@@ -187,13 +189,13 @@ const TDM = (() => {
         for (const [q, v] of [['x', 'vx'], ['y', 'vy'], ['z', 'vz']]) { const was = n[q]; n[q] += n[v] * dt; if (n.y < .08 || BOXES.some(b => n.x > b.x0 - .08 && n.x < b.x1 + .08 && n.z > b.z0 - .08 && n.z < b.z1 + .08 && n.y < b.y1 + .08)) { n[q] = was; n[v] *= -.42; if (q === 'y') { n.vx *= .75; n.vz *= .75; } } }
         return true;
       });
-      hist.push({ t: g.time, p: new Map(g.players.map(p => [p.id, { x: p.x, y: p.y, z: p.z, crouch: p.crouch }])) }); while (hist.length && g.time - hist[0].t > .45) hist.shift();
+      hist.push({ t: g.time, p: new Map(g.players.map(p => [p.id, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, crouch: p.crouch, prone: p.prone }])) }); while (hist.length && g.time - hist[0].t > .45) hist.shift();
       g.events = g.events.filter(e => g.time - e.at < .7);
     };
     const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000;
     g.snapshot = () => ({
       t: 's', T: r3(g.time), left: Math.ceil(g.left), sc: g.score, over: g.over ? 1 : 0, win: g.win,
-      p: g.players.map(p => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), Math.max(0, Math.ceil(p.hp)), gunOf(p), p.mag[p.slot], (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (p.ads ? 4 : 0) | (p.shield > 0 ? 8 : 0) | (p.ground ? 16 : 0) | (p.load > 0 ? 32 : 0), p.kills, p.deaths, r2(Math.max(0, p.wait)), p.nades, p.life, p.who]),
+      p: g.players.map(p => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), Math.max(0, Math.ceil(p.hp)), gunOf(p), p.mag[p.slot], (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (p.ads ? 4 : 0) | (p.shield > 0 ? 8 : 0) | (p.ground ? 16 : 0) | (p.load > 0 ? 32 : 0) | (p.prone ? 64 : 0) | (p.run ? 128 : 0), p.kills, p.deaths, r2(Math.max(0, p.wait)), p.nades, p.life, p.who]),
       n: g.nades.map(n => [n.id, r2(n.x), r2(n.y), r2(n.z)]), e: g.events
     });
     return g;

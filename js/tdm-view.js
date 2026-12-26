@@ -99,40 +99,69 @@ function createTDMView(world) {
     return { root, fig, m, shade, team, who, phase: rnd(), low: 0, fall: 0, flash: 0, kick: 0, load: 0, go: 0, turn: 0, air: 0, lx: 0, lz: 0, vx: 0, vz: 0, side: rnd() < .5 ? -1 : 1, muzzle: V(0, 0, 0), tag: null, name: '' };
   };
   const E = new T.Euler(), dq = (x, y, z) => new T.Quaternion().setFromEuler(E.set(x, y, z, 'YXZ')), ONE = new T.Quaternion();
-  // s: { id, team, who, x, y, z, yaw, pitch, gun, alive, crouch, ads, ground, loading, name, friend, hide }
+  const clamp = (v, l) => Math.max(-l, Math.min(l, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), soft = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
+  // s: { id, team, who, x, y, z, yaw, pitch, gun, alive, crouch, prone, run, ads, ground, loading, name, friend, hide }
   const pose = (s, dt) => {
-    let q = men.get(s.id); if (q && (q.team !== s.team || q.who !== s.who)) { drop(q); q = null; } if (!q) { q = soldier(s.id, s.team, s.who); q.lx = s.x; q.lz = s.z; men.set(s.id, q); } q.seen = true;
-    const { m, root, fig } = q, B = fig.B, dx = s.x - q.lx, dz = s.z - q.lz, jump = Math.hypot(dx, dz) > 2, ease = (k, to, v) => q[k] += (to - q[k]) * Math.min(1, dt * v); q.lx = s.x; q.lz = s.z;
-    if (dt > 0 && !jump) { const k = Math.min(1, dt * 10); q.vx += (dx / dt - q.vx) * k; q.vz += (dz / dt - q.vz) * k; } else if (jump) q.vx = q.vz = 0;
-    q.fall = s.alive ? 0 : Math.min(3.4, q.fall + dt); root.visible = !s.hide && q.fall < 3.2; q.shade.visible = root.visible && s.ground; q.shade.position.set(s.x, s.y + .012, s.z);
-    if (s.friend && s.name !== q.name) { if (q.tag) scene.remove(q.tag); q.tag = tag(s.name, s.team); q.name = s.name; scene.add(q.tag); } if (q.tag) { q.tag.visible = !!s.friend && s.alive; q.tag.position.set(s.x, s.y + (s.crouch ? 1.6 : 2.12), s.z); }
+    let q = men.get(s.id); if (q && (q.team !== s.team || q.who !== s.who)) { drop(q); q = null; } if (!q) { q = soldier(s.id, s.team, s.who); q.lx = s.x; q.lz = s.z; Object.assign(q, { ly: s.y, foot: s.yaw, from: s.yaw, lyaw: s.yaw, step: 0, flat: 0, ready: 1, run: 0, hot: 0, dip: 0, land: 0, vy: 0, sx: 0, sz: 0, spin: 0, ouch: 0, toss: 0, lt: 0, was: true, back: 1 }); men.set(s.id, q); } q.seen = true;
+    const { m, root, fig } = q, B = fig.B, dx = s.x - q.lx, dz = s.z - q.lz, jump = Math.hypot(dx, dz) > 2, ease = (k, to, v) => q[k] += (to - q[k]) * Math.min(1, dt * v), T0 = performance.now() / 1000; q.lx = s.x; q.lz = s.z;
+    if (dt > 0 && !jump) { const k = Math.min(1, dt * 12); q.vx += (dx / dt - q.vx) * k; q.vz += (dz / dt - q.vz) * k; if (!s.ground) q.vy = (s.y - q.ly) / dt; ease('spin', wrap(s.yaw - q.lyaw) / dt, 7); } else if (jump) { q.vx = q.vz = q.spin = 0; q.foot = s.yaw; }
+    q.ly = s.y; q.lyaw = s.yaw; if (s.ground && !q.was) q.land = clamp(-q.vy / 6.5, 1); q.was = s.ground; q.land = Math.max(0, q.land - dt * 3.2); ease('dip', q.land, 20);
+    if (s.alive && q.fall) { q.fall = 0; q.lay = null; } if (!s.alive) { if (!q.fall) q.back = rnd() < .6 ? 1 : -1; q.fall = Math.min(3.4, q.fall + dt); } root.visible = !s.hide && q.fall < 3.2; q.shade.visible = root.visible && s.ground; q.shade.position.set(s.x, s.y + .012, s.z);
+    if (s.friend && s.name !== q.name) { if (q.tag) scene.remove(q.tag); q.tag = tag(s.name, s.team); q.name = s.name; scene.add(q.tag); } if (q.tag) { q.tag.visible = !!s.friend && s.alive; q.tag.position.set(s.x, s.y + (s.prone ? .85 : s.crouch ? 1.6 : 2.12), s.z); }
     if (!root.visible) return;
-    ease('low', s.crouch ? 1 : 0, 11); ease('load', s.loading ? 1 : 0, 9); ease('air', s.ground || !s.alive ? 0 : 1, 12); q.kick = Math.max(0, q.kick - dt * 9);
-    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), lx = cy * q.vx - sy * q.vz, lz = sy * q.vx + cy * q.vz, sp = Math.hypot(lx, lz); ease('go', s.alive ? Math.min(1, sp / 2) : 0, 10);
-    let to = sp > .4 ? Math.atan2(-lx, -lz) : 0, back = false; if (Math.abs(to) > 1.75) { back = true; to -= Math.sign(to) * Math.PI; } ease('turn', Math.max(-1.05, Math.min(1.05, to)), 9);   // hips follow the feet
-    const run = Math.max(0, Math.min(1, (sp - 1.9) / 2)), stride = 1.5 + run * .9; q.phase += dt * sp / stride * (back ? -1 : 1);
-    fig.sample('idle', performance.now() / 2733 + q.phase * .0001); if (q.go > .01) { fig.sample('walk', q.phase, q.go); if (run > .01) fig.sample('run', q.phase, run * q.go); }
-    const hip = B[''], drop1 = q.low * .4 + .035, turn = dq(0, q.turn, 0); hip.lq.premultiply(hip.parent.q).premultiply(turn).premultiply(hip.parent.q.clone().invert()); fig.all();
+    q.hot -= dt; q.ouch = Math.max(0, q.ouch - dt * 5); q.toss = Math.max(0, q.toss - dt / .6); q.lt = s.loading ? q.lt + dt : 0; q.kick = Math.max(0, q.kick - dt * 9);
+    ease('low', s.crouch ? 1 : 0, 9); ease('flat', s.prone ? 1 : 0, 6); ease('load', s.loading ? 1 : 0, 9); ease('air', s.ground || !s.alive ? 0 : 1, 10); ease('run', s.run ? 1 : 0, 7);
+    const hot = s.ads || q.hot > 0 || s.loading || s.prone || !s.alive; ease('ready', hot ? 1 : 0, hot ? 15 : 4.5);
+    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), lx = cy * q.vx - sy * q.vz, lz = sy * q.vx + cy * q.vz, sp = Math.hypot(lx, lz), F = soft(q.flat), up = 1 - F; ease('go', s.alive ? Math.min(1, sp / 1.6) : 0, 10); ease('sx', lx, 4); ease('sz', lz, 4);
+    let to = sp > .4 ? Math.atan2(-lx, -lz) : 0, back = false; if (Math.abs(to) > 1.75) { back = true; to -= Math.sign(to) * Math.PI; } ease('turn', clamp(to, 1.05), 9);   // hips follow the feet
+    // standing still, the feet stay planted while the body turns, then step round to catch up
+    let off = wrap(s.yaw - q.foot); if (q.go > .35 || !s.ground || F > .3) { q.foot += off * Math.min(1, dt * 12); q.step = 0; } else if (q.step > 0) { q.step = Math.max(0, q.step - dt * 2.9); q.foot = s.yaw - wrap(s.yaw - q.from) * (1 - soft(1 - q.step)); } else if (Math.abs(off) > .62) { q.step = 1; q.from = q.foot; } off = wrap(s.yaw - q.foot); if (Math.abs(off) > 1.25) { off = clamp(off, 1.25); q.foot = s.yaw - off; if (q.step) q.from = q.foot; }
+    const run = Math.max(0, Math.min(1, (sp - 1.9) / 2)), fast = q.run * Math.max(0, Math.min(1, (sp - 4) / 1.5)), stride = F > .5 ? 1 : 1.5 + run * .86 + fast * 1.14, go = q.go * up; q.phase += dt * sp / stride * (back ? -1 : 1); const ph = q.phase * TAU, still = 1 - q.go;
+    fig.sample('idle', T0 / 2.733 + s.who * .27); if (go > .01) { fig.sample('walk', q.phase, go); if (run > .01) fig.sample('run', q.phase, run * go); if (fast > .01) fig.sample('sprint', q.phase, fast * go); }
+    const f = q.fall, buckle = f ? soft(f / .36) : 0, down = f ? soft((f - .16) / .62) ** 1.3 : 0, B1 = q.back;
+    const hip = B[''], drop1 = q.low * .4 * up + .035 * up + q.dip * .24 + Math.sin(q.flat * Math.PI) * .3 + buckle * (.42 - down * .32), turn = dq(0, (q.turn * q.go - off * still) * up, 0), half = dq(0, (q.turn * q.go - off * .6 * still) * up, 0); hip.lq.premultiply(hip.parent.q).premultiply(half).premultiply(hip.parent.q.clone().invert()); fig.all();
     const feet = {}; for (const k of ['L', 'R']) feet[k] = { p: B[k + ' Foot'].p.clone(), q: B[k + ' Foot'].q.clone() };
-    hip.p.y -= drop1 - q.air * .05; const pel = B.Pelvis; fig.fk(pel); const still = 1 - q.go, wob = B.Pelvis.q.clone().multiply(B.Pelvis.rq.clone().invert());
-    root.position.set(s.x, s.y, s.z); root.rotation.set(0, s.yaw, 0, 'YXZ'); const f = q.fall ? Math.min(1, q.fall / .62) : 0, down = f * f * (3 - 2 * f); if (down) { root.rotation.x = down * 1.5; root.rotation.z = down * .25 * q.side; root.position.y += down * .13; }
-    const lean = -.12 - q.low * .3 - q.go * run * .12 + s.pitch * .5 + down * .5, dizzy = s.stun ? performance.now() / 170 : 0, chest = s.fists ? dq(lean * .8 - (s.stun ? .22 : 0), Math.sin((s.punch || 0) * Math.PI) * .5, dizzy ? Math.sin(dizzy) * .1 : 0) : dq(lean, -.42 + q.load * .1, s.ads ? -.03 : 0), head = dq(s.pitch * .85 - .05 + down * .4 - (dizzy ? .3 - Math.cos(dizzy) * .14 : 0), s.ads ? -.04 : 0, dizzy ? Math.sin(dizzy) * .3 : s.ads ? -.16 : -.03);
+    hip.p.y -= drop1 - q.air * .06; const pel = B.Pelvis; fig.fk(pel); const wob = pel.q.clone().multiply(pel.rq.clone().invert());
+    // lean into starts, stops and turns; lie down along the ground; fall over
+    root.position.set(s.x + sy * 1.4 * F, s.y + .15 * F, s.z + cy * 1.4 * F); root.rotation.set(clamp((lz - q.sz) * .028, .13) * up - F * Math.PI / 2, s.yaw, clamp(-(lx - q.sx) * .03 + q.spin * sp * .006, .16) * up, 'YXZ');
+    if (down) { root.rotation.x += (B1 > 0 ? 1.52 : -1.5) * down * up; root.rotation.z += down * .22 * q.side * up; root.position.y += down * (B1 > 0 ? .13 : .16) * up; }
+    const flatQ = dq(F * Math.PI / 2, 0, 0), breath = Math.sin(T0 * 1.9 + s.who) * .012 * still, R = s.fists ? 1 : q.ready, slack = 1 - R, hit = q.ouch * q.ouch, cast = q.toss ? Math.sin(Math.min(1, (1 - q.toss) * 1.25) * Math.PI) : 0, wind = q.toss ? soft((1 - q.toss) / .55) : 0;
+    const lean = (-.12 - q.low * .24 - q.go * run * .1 - fast * .3 + s.pitch * .5 * R - q.dip * .28) * up + F * (.3 + s.pitch * .25) + breath + hit * .16 - buckle * (1 - down) * .5, dizzy = s.stun ? T0 * 1000 / 170 : 0, sway = Math.sin(ph) * go * (.05 + run * .06 + fast * .1);
+    const chest = s.fists ? dq(lean * .8 - (s.stun ? .22 : 0), Math.sin((s.punch || 0) * Math.PI) * .5 + sway, dizzy ? Math.sin(dizzy) * .1 : 0) : dq(lean, (-.42 * R - .12 * slack) * up - .1 * F + sway + q.load * .1 + hit * .3 * q.side + cast * .55 - wind * .35, (s.ads ? -.03 : 0) + Math.cos(ph) * go * .025);
+    const head = dq((s.pitch * .85 - .05) * up + F * (1.12 + s.pitch * .6) + hit * .22 + down * .25 * B1 - buckle * .3 * (1 - down) - (dizzy ? .3 - Math.cos(dizzy) * .14 : 0), (s.ads ? -.04 : 0) + down * .5 * q.side, dizzy ? Math.sin(dizzy) * .3 : s.ads ? -.16 : -.03);
     ['Spine', 'Spine1', 'Spine2'].forEach((n, i) => fig.setD(B[n], wob.clone().slerp(chest, (i + 1) / 3))); fig.setD(B.Neck, chest.clone().slerp(head, .55)); fig.setD(B.Head, head);
-    for (const k of ['L', 'R']) { fig.setD(B[k + ' Clavicle'], chest.clone().multiply(dq(0, k === 'L' ? -.16 : .05, k === 'R' ? .06 : -.02))); fig.fk(B[k + ' UpperArm']); }
+    for (const k of ['L', 'R']) { fig.setD(B[k + ' Clavicle'], chest.clone().multiply(dq(0, k === 'L' ? -.16 : .05, (k === 'R' ? .06 : -.02) + (k === 'R' ? -1 : 1) * breath * 2))); fig.fk(B[k + ' UpperArm']); }
     if (m.gun.visible = !s.fists) {
-    const sh = B['R UpperArm'].p, aim = dq(s.pitch - q.load * .45 + q.kick * .02 + down * .9, q.load * .35, q.load * .3), pistol = s.gun === 4, off = V(pistol ? -.13 : -.055, s.ads ? .085 : .045, pistol ? -.46 : -.285 + q.kick * .045).applyQuaternion(aim);
-    if (m.gun.geometry !== GUN[s.gun]) m.gun.geometry = GUN[s.gun]; m.gun.position.copy(sh).add(off); m.gun.quaternion.copy(aim); m.gun.updateMatrix();
-    const inGun = (x, y, z) => V(x, y, z).applyMatrix4(m.gun.matrix), way = (x, y, z) => V(x, y, z).normalize().applyQuaternion(aim), g = FORE[s.gun], bob = q.load * Math.sin(performance.now() / 110) * .05;
-    const rf = way(-.22, .28, -.93), rt = way(-.1, .95, .3), lf = pistol ? way(.5, .3, -.8) : way(.62, .45, -.64), lt = pistol ? way(0, .9, .3) : way(-.55, .35, -.75);
-    fig.reach(fig.seg.arm.R, inGun(.012, -.075, .075).addScaledVector(rf, -.085), V(.42, -1, .2)); fig.hand('R', rf, rt); fig.reach(fig.seg.arm.L, inGun(g[0] - .012, g[1] - .035 - q.load * .1 + bob, g[2] + q.load * .13).addScaledVector(lf, -.085), V(-.55, -1, -.05)); fig.hand('L', lf, lt);
-    q.muzzle.set(0, .035, MUZZLE[s.gun]).applyMatrix4(m.gun.matrix);
+      const sh = B['R UpperArm'].p, pistol = s.gun === 4, bounce = Math.sin(ph * 2) * go * (.012 + run * .014 + fast * .02) * (s.ads ? .3 : 1), tilt = Math.sin(ph) * go * (.03 + fast * .13) * slack;
+      // ready: shouldered and pointing where you look. slack: carried low. sprinting: held across the chest.
+      const aim = flatQ.clone().multiply(dq(s.pitch * R * (1 - F * .3) + slack * (fast * .5 - (1 - fast) * (pistol ? .9 : .5)) - q.load * .28 + q.kick * .02 + breath, slack * (pistol ? .1 : .5 + fast * .62) + q.load * .3 + tilt, q.load * .35 + slack * fast * .25)), hold = V(pistol ? -.13 : -.055, s.ads ? .085 : .045, pistol ? -.46 : -.285 + q.kick * .045).applyQuaternion(aim), low = pistol ? V(-.14, -.3, -.3) : V(-.05 - fast * .04, -.2 + fast * .02, -.26); hold.lerp(low, slack); hold.y += bounce; hold.x += tilt * .25;
+      if (m.gun.geometry !== GUN[s.gun]) m.gun.geometry = GUN[s.gun]; m.gun.position.copy(sh).add(hold); m.gun.quaternion.copy(aim); m.gun.updateMatrix();
+      const inGun = (x, y, z) => V(x, y, z).applyMatrix4(m.gun.matrix), way = (x, y, z) => V(x, y, z).normalize().applyQuaternion(aim), g = FORE[s.gun], pole = (x, y, z) => V(x, y, z).applyQuaternion(flatQ);
+      const rf = way(-.22, .28, -.93), rt = way(-.1, .95, .3), lf = pistol ? way(.5, .3, -.8) : way(.62, .45, -.64), lt = pistol ? way(0, .9, .3) : way(-.55, .35, -.75);
+      let rh = inGun(.012, -.075, .075).addScaledVector(rf, -.085), lh = inGun(g[0] - .012, g[1] - .035, g[2]).addScaledVector(lf, -.085);
+      if (q.load > .02) {                                    // reload: old magazine out, a new one from the belt, back to the grip
+        const t = q.lt / (TDM.GUNS[s.gun]?.load || 2), mag = inGun(-.02, -.17, pistol ? .06 : -.07).addScaledVector(lf, -.05), belt = B.Pelvis.p.clone().add(pole(-.24, .06, -.16)), at = (a, b, k) => a.clone().lerp(b, soft(k)); lh = t < .2 ? at(lh, mag, t / .2) : t < .45 ? at(mag, belt, (t - .2) / .2) : t < .72 ? at(belt, mag, (t - .45) / .24) : at(mag, lh, (t - .76) / .2);
+      }
+      if (q.toss) rh.lerp(sh.clone().add(pole(.12 - wind * .3, .5 - Math.max(0, wind - .55) * .9, .28 - wind * .85)), Math.min(1, cast * 1.7));
+      if (down) { const w = Math.min(1, down * 1.6), z = B1 > 0 ? .12 : -.12; rh.lerp(V(.62, 1.22, z), w); lh.lerp(V(-.55, 1.48, z), w); }
+      fig.reach(fig.seg.arm.R, rh, pole(.42 + F * .3, -1, .2)); fig.hand('R', rf, rt); fig.reach(fig.seg.arm.L, lh, pole(-.55, -1, -.05)); fig.hand('L', lf, lt);
+      if (down > .06) {                                      // the weapon drops beside the body
+        root.updateMatrixWorld(); const inv = root.quaternion.clone().invert(); if (!q.lay) q.lay = { p: m.gun.position.clone().applyMatrix4(root.matrixWorld), q: root.quaternion.clone().multiply(aim), v: 0, r: dq(0, s.yaw + .7 * q.side, Math.PI / 2) };
+        const l = q.lay; l.v += 11 * dt; l.p.y = Math.max(s.y + .035, l.p.y - l.v * dt); l.q.slerp(l.r, Math.min(1, dt * 9)); m.gun.position.copy(root.worldToLocal(l.p.clone())); m.gun.quaternion.copy(inv.multiply(l.q)); m.gun.updateMatrix();
+      }
+      q.muzzle.set(0, .035, MUZZLE[s.gun]).applyMatrix4(m.gun.matrix);
     } else {                                               // bare hands: arms swing from the running clip, fists come up to punch
       const P = s.punch || 0, out = P ? Math.sin(Math.min(1, P * 1.25) * Math.PI) : 0, up = Math.min(1, out * 2.2); for (const k of ['L', 'R']) for (const n of ['UpperArm', 'Forearm', 'Hand']) fig.fk(B[`${k} ${n}`]);
       if (up > .02) { const a = V(.24 - out * .16, 1.12 + out * .24, -.24 - out * .5), b = V(-.2, 1.22, -.3), h = B['R Hand'].p.clone().lerp(a.setY(a.y - drop1 * .3), up), l = B['L Hand'].p.clone().lerp(b, up); fig.reach(fig.seg.arm.R, h, V(.8, -1, .3)); fig.hand('R', V(-.1, .05, -1).normalize(), V(-.35, .93, .1).normalize()); fig.reach(fig.seg.arm.L, l, V(-.8, -1, .2)); fig.hand('L', V(.25, .75, -.6).normalize(), V(.7, .4, .5).normalize()); }
     }
+    const planted = dq(0, -off * up, 0), tuck = q.air * (q.vy > 0 ? 1 : .55);
     for (const k of ['L', 'R']) {
-      const sd = k === 'L' ? -1 : 1, rest = V(sd * (.13 + q.low * .03), feet[k].p.y, k === 'L' ? -.17 - q.low * .16 : .13 + q.low * .22), p = feet[k].p.clone().lerp(rest, still); if (q.low > .3 && k === 'R') p.y += .05 * q.low * still; p.y += q.air * (k === 'L' ? .3 : .12); p.z += q.air * (k === 'L' ? -.12 : .2);
-      fig.fk(B[k + ' Thigh']); fig.reach(fig.seg.leg[k], p, V(sd * (.18 + q.low * .22), .15, -1).applyQuaternion(turn)); const flat = dq(q.low * (k === 'R' ? .75 : 0) * still, sd * -.18, 0).multiply(B[k + ' Foot'].rq); fig.setQ(B[k + ' Foot'], feet[k].q.slerp(flat, still)); fig.fk(B[k + ' Toe0']);
+      const L = k === 'L', sd = L ? -1 : 1, kneel = q.low * up, foot = B[k + ' Foot'], rest = V(sd * (.13 + kneel * .03), feet[k].p.y, L ? -.17 - kneel * .16 : .13 + kneel * .22).applyQuaternion(planted), p = feet[k].p.clone().lerp(rest, still);
+      const lift = q.step ? Math.max(0, Math.sin((L ? 1 - q.step : .5 - q.step) * TAU)) * (L ? q.step > .5 : q.step < .5) : 0; p.y += lift * .13 * still; if (kneel > .3 && !L) p.y += .05 * kneel * still; p.y += tuck * (L ? .34 : .16); p.z += q.air * (L ? -.14 : .24);
+      const pole = V(sd * (.18 + kneel * .22 + buckle * .3), .15, -1).applyQuaternion(turn), flatFoot = dq(kneel * (L ? 0 : .75) * still, sd * -.18 - off * up, 0).multiply(foot.rq), fq = feet[k].q.clone().slerp(flatFoot, still);
+      if (F > .01) { const c = Math.max(0, Math.sin(ph + (L ? 0 : Math.PI))) * q.go; p.lerp(V(sd * (.17 + c * .26), .1 + c * .42, .03), F); pole.lerp(V(sd * (.35 + c * 1.6), 0, -1 + c * .8), F); fq.slerp(dq(-1.25, sd * -.5, 0).multiply(foot.rq), F); }
+      if (down) { const lie = V(sd * .2, .1 + (L ? .2 : .02), B1 > 0 ? .02 : 0); p.lerp(lie, down * up); pole.lerp(V(sd * .8, 0, -.7), down); fq.slerp(dq(B1 > 0 ? -.5 : -1.1, sd * -.6, 0).multiply(foot.rq), down * up); }
+      fig.fk(B[k + ' Thigh']); fig.reach(fig.seg.leg[k], p, pole); fig.setQ(foot, fq); fig.fk(B[k + ' Toe0']);
     }
     fig.write(); q.flash -= dt; m.flash.visible = q.flash > 0; if (m.flash.visible) m.flash.position.copy(q.muzzle); root.updateMatrixWorld(); q.muzzle.applyMatrix4(root.matrixWorld);
   };
@@ -148,7 +177,7 @@ function createTDMView(world) {
   const holes = Array.from({ length: 60 }, () => { const m = new T.Mesh(new T.PlaneGeometry(.13, .13), holeMat); m.visible = false; scene.add(m); return m; }); let hi = 0;
   const face = p => { for (const b of TDM.BOXES) { if (p.x < b.x0 - .03 || p.x > b.x1 + .03 || p.y > b.y1 + .03 || p.z < b.z0 - .03 || p.z > b.z1 + .03) continue; for (const [v, n] of [[p.x - b.x0, [-1, 0, 0]], [p.x - b.x1, [1, 0, 0]], [p.y - b.y1, [0, 1, 0]], [p.z - b.z0, [0, 0, -1]], [p.z - b.z1, [0, 0, 1]]]) if (Math.abs(v) < .03) return V(...n); } return p.y < .04 ? V(0, 1, 0) : null; };
   const fire = (id, gun, ends, fast) => {
-    const q = men.get(id); if (!q) return; q.kick = 1; q.flash = .045; q.m.flash.material.rotation = Math.random() * 6; q.m.flash.scale.setScalar(gun === 2 || gun === 3 ? .62 : .4);
+    const q = men.get(id); if (!q) return; q.kick = 1; q.flash = .045; q.hot = 1.3; q.m.flash.material.rotation = Math.random() * 6; q.m.flash.scale.setScalar(gun === 2 || gun === 3 ? .62 : .4);
     for (let i = 0; i < ends.length; i += 3) { const e = V(ends[i], ends[i + 1], ends[i + 2]), m = trail[ti = (ti + 1) % trail.length], n = face(e), from = q.root.visible ? q.muzzle.clone() : fast || q.muzzle.clone(); m.userData = { a: from, b: e, t: 0, l: from.distanceTo(e) }; m.visible = true; live.includes(m) || live.push(m); if (n) { spray(e.clone().addScaledVector(n, .04), ends.length > 3 ? 2 : 5, '#d9c6a4', 2.2); const h = holes[hi = (hi + 1) % holes.length]; h.position.copy(e).addScaledVector(n, .006); h.quaternion.setFromUnitVectors(V(0, 0, 1), n); h.visible = true; } }
   };
   const fire2 = new T.Sprite(new T.SpriteMaterial({ map: flashMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); fire2.visible = false; scene.add(fire2); let bt = 1;
@@ -159,6 +188,7 @@ function createTDMView(world) {
   let slow = 0;
   return {
     canvas: renderer.domElement, camera, scene, size, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
+    flinch(id) { const q = men.get(id); if (q) { q.ouch = 1; q.side = Math.random() < .5 ? -1 : 1; } }, toss(id) { const q = men.get(id); if (q) { q.toss = 1; q.hot = .9; } },
     muzzle: id => men.get(id)?.muzzle, puff: (x, y, z, head) => spray(V(x, y, z), head ? 14 : 7, head ? '#ffd76a' : '#b8372c', 3),
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },

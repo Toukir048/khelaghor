@@ -7,7 +7,7 @@ const People = (() => {
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
   const models = {}, waiting = {}; let moves = null, libs = null;
   const base = async () => {
-    libs ||= (async () => { if (!window.THREE) await script('js/vendor/three.min.js'); if (!window.GLTFKit) await script('js/vendor/gltf.min.js'); moves = await (await fetch('models/moves.json')).json(); })();
+    libs ||= (async () => { if (!window.THREE) await script('js/vendor/three.min.js'); if (!window.GLTFKit) await script('js/vendor/gltf.min.js'); moves = await (await fetch('models/moves.json?v=8')).json(); })();
     try { await libs; } catch (e) { libs = null; throw e; }
   };
   const load = async (list, progress = () => {}) => {
