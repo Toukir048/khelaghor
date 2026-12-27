@@ -126,7 +126,7 @@
   function page(k) { const at = document.querySelector('.club'); if (k === 'home') { if (at) Club.close(); else dockAt('home'); return; } if (at) Club.show(k); else { document.activeElement?.blur?.(); Club.open(k, link); } dockAt(k); }
   for (const b of docks) b.onclick = () => page(b.dataset.tab); $('chip').onclick = () => page('me'); $('s-room').onclick = () => page('room'); $('s-down').onclick = () => settings('files'); $('s-pads').onclick = () => settings('controls'); $('s-mic').onclick = () => link.voices();
   const paint = () => { const { friends, asks } = Cloud.near, n = friends.filter(f => f.on).length; const w = asks.length + friends.reduce((s, f) => s + (f.new || 0), 0); $('asks').hidden = !w && !n; $('asks').className = w ? 'new' : ''; $('asks').textContent = w || n; document.querySelector('[data-tab=friends]').setAttribute('aria-label', `Friends, ${n} online${w ? `, ${w} new` : ''}`); tabs(); Club.refresh?.(); Mail.look(); }; Mail.beep = () => beep('point'); Cloud.onchange = paint; Me.onchange = tabs; paint(); Cloud.sync();
-  Update.look(false).then(() => { $('dot').hidden = !Update.next; });
+  Update.ask().then(() => { $('dot').hidden = !Update.next; }); document.addEventListener('visibilitychange', () => { if (!document.hidden) Update.ask(); });
   if (!Update.inApp && location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
   // A saved copy of the page can be some minutes old. If the site has a newer one, load it once.
   const mine = /v=(\d+)/.exec(document.querySelector('script[src*="app.js"]')?.src || '')?.[1];

@@ -29,6 +29,8 @@ const Cards = (() => {
   const maySay = (s, i) => s.ph !== 'over' && !s.p[i].said && (s.risk === i || s.turn === i && s.p[i].hand.length === 2 && legal(s, i).length > 0);
   const say = (s, i) => { if (!maySay(s, i)) return false; s.p[i].said = true; if (s.risk === i) s.risk = -1; return done(s, { k: 'say', i }); };
   const snag = (s, i, by) => { if (s.ph === 'over' || s.risk !== i || by === i) return false; s.risk = -1; const n = take(s, i, 2); return done(s, { k: 'snag', i, by, n }); };
+  // The match clock ran out: the fewest points left in the hand wins.
+  const timeUp = s => { if (s.ph === 'over') return false; const n = s.p.map(p => p.hand.reduce((t, c) => t + points(c), 0)); s.win = n.indexOf(Math.min(...n)); s.ph = 'over'; s.pend = 0; s.got = s.risk = -1; s.n++; return done(s, { k: 'time', i: s.win }); };
   /* the computer */
   const most = (s, i) => { const n = [0, 0, 0, 0]; for (const c of s.p[i].hand) if (c < 60) n[color(c)] += value(c) > 9 ? 1.5 : 1; return n.indexOf(Math.max(...n)); };
   const choose = (s, i = s.turn) => {
@@ -39,5 +41,5 @@ const Cards = (() => {
   // What one player may see: only the own hand, and how many cards the others hold. When it is over, all hands are shown.
   const view = (s, me) => ({ me, stack: s.stack, turn: s.turn, dir: s.dir, ph: s.ph, pend: s.pend, risk: s.risk, win: s.win, a: s.a, n: s.n, color: s.color, deck: s.deck.length, pile: s.pile.slice(-3), count: s.pile.length, got: s.turn === me ? s.got : -1, ev: s.ev,
     p: s.p.map((p, i) => ({ id: p.id, name: p.name, bot: p.bot, said: p.said, n: p.hand.length, hand: i === me || s.ph === 'over' ? p.hand.slice() : [] })) });
-  return { color, value, points, title, NAME, create, can, legal, play, draw, keep, maySay, say, snag, choose, view, top };
+  return { color, value, points, title, NAME, create, can, legal, play, draw, keep, maySay, say, snag, timeUp, choose, view, top };
 })();

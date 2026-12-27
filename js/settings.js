@@ -14,7 +14,14 @@ const Files = (() => {                                       // what is kept on 
 // The app offers to install its own next version; the site just loads its newest files.
 const Update = {
   phone: window.KhelaPhone, play: window.KhelaPhone?.store?.() === 'play', inApp: !!window.KhelaPhone || /; wv\)/.test(navigator.userAgent), APK: 'https://github.com/Toukir048/khelaghor/raw/main/app/Khelaghor.apk', next: null, busy: false, text: '', seen: () => {},
-  tell(t) { Update.text = t; Update.seen(); },
+  tell(t) { Update.text = t; Update.seen(); Update.card?.(); },
+  // A new version asks for itself: when Khelaghor is opened, and when it comes back to the screen after a while. Never over a running game.
+  async ask() {
+    if (Update.card || Update.busy || performance.now() < Update.rest) return; Update.rest = performance.now() + 6e5; await Update.look(false); if (!Update.next && !Update.fresh || Update.card || document.body.classList.contains('inplay') || document.querySelector('.voices')) return;
+    const { el, btn } = UI, app = !!Update.next, note = el('p', { className: 'unote' }), go = btn('Update now', () => { if (!app) { go.disabled = true; go.textContent = 'Loading'; } Update.go(); }, 'ugo'), shut = () => { Update.card = null; box.remove(); removeEventListener('keydown', esc, true); }, later = btn('Later', shut, 'ulater'), esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!Update.busy) shut(); } }, bar = el('i', { className: 'ubar', hidden: true });
+    const box = el('div', { className: 'voices upd' }, el('div', { className: 'ubox' }, el('img', { src: 'icon.png', alt: '', width: 72, height: 72 }), el('h2', { id: 'uname', textContent: app ? `Khelaghor ${Update.next.name} is ready` : 'A new version is ready' }), el('p', { textContent: [Update.next?.news && String(Update.next.news).slice(0, 140), app ? `The download is ${Update.next.size}. Your coins and scores stay.` : 'It loads in a moment. Your coins and scores stay.'].filter(Boolean).join(' ') }), bar, note, go, later)); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'uname');
+    Update.card = () => { const n = /(\d+)%/.exec(Update.text); bar.hidden = !n; if (n) bar.style.setProperty('--v', n[1] + '%'); note.textContent = go.dataset.on ? Update.text : ''; go.disabled = Update.busy; later.hidden = Update.busy; }; go.addEventListener('click', () => { go.dataset.on = 1; Update.card?.(); }); document.body.append(box); addEventListener('keydown', esc, true); go.focus({ preventScroll: true });
+  }, card: null, rest: 0,
   async look(asked) {
     if (asked) Update.tell('Looking for a new version');
     try {
