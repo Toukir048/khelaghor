@@ -111,7 +111,7 @@ const TDM = (() => {
     const low = +i.c || 0; if (low || !p.crouch && !p.prone || !near(p.x, p.z).some(b => p.x > b.x0 - .3 && p.x < b.x1 + .3 && p.z > b.z0 - .3 && p.z < b.z1 + .3 && b.y0 > p.y + .5 && b.y0 < p.y + TALL)) { p.crouch = low === 1; p.prone = low === 2; }
     const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, real = i.run !== undefined, run = p.run = !!i.run && fy > .6 && !low && !p.crouch && !p.prone && !i.ads && !i.f,   // games that send run get sprinting and slower side and back steps
       s = (p.fast || 1) * (p.prone ? 1.15 : p.crouch ? 2.5 : i.ads ? 2.8 : !real ? 4.7 + .9 * Math.max(0, Math.min(1, fy * 1.4)) : run ? 6.5 : fy > .5 ? 5 : fy < -.5 ? 3.7 : 4.4), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
-    const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? real ? 8.5 : 13 : 3)), v = Math.hypot(p.vx, p.vz);
+    const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? real ? 8.5 : 9.5 : 3)), v = Math.hypot(p.vx, p.vz);
     if (real) {                                             // crouching at a run is a slide; a jump out of it keeps the speed
       p.rest = (p.rest || 0) - dt; if (p.ground) { if (low === 1 && p.lc !== 1 && v > 4.2 && p.rest <= 0) { const b = Math.max(v, 9.6) / v; p.vx *= b; p.vz *= b; p.slide = .8; p.rest = 1.25; } p.lc = low; }
       if (p.slide > 0) { p.slide -= dt; if (!p.crouch || v < 3) p.slide = 0; }
