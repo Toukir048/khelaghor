@@ -68,7 +68,7 @@ const HideSim = (() => {
       g.events = g.events.filter(e => g.time - e.at < .8);
     };
     const r2 = n => Math.round(n * 100) / 100;
-    g.snapshot = () => ({ T: r2(g.time * 10) / 10, ph: g.phase, left: Math.ceil(g.left), over: g.over ? 1 : 0, win: g.win, e: g.events, p: g.players.map(p => [p.id, p.role, r2(p.x), r2(p.y), r2(p.z), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, p.lives, (p.alive ? 1 : 0) | (p.lock ? 2 : 0) | (p.ground ? 4 : 0) | (p.stun > 0 ? 8 : 0) | (p.ghost > 0 ? 16 : 0), p.kind, Math.round(p.face * 1000) / 1000, Math.ceil(p.wait), Math.ceil(p.role === 's' ? p.scan : p.leap), p.found, p.hits, p.fists]) });
+    g.snapshot = () => ({ T: r2(g.time * 10) / 10, ph: g.phase, left: Math.ceil(g.left), over: g.over ? 1 : 0, win: g.win, e: g.events, p: g.players.map(p => [p.id, p.role, r2(p.x), r2(p.y), r2(p.z), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, p.lives, (p.alive ? 1 : 0) | (p.lock ? 2 : 0) | (p.ground ? 4 : 0) | (p.stun > 0 ? 8 : 0) | (p.ghost > 0 ? 16 : 0), p.kind, Math.round(p.face * 1000) / 1000, Math.ceil(p.wait), Math.ceil(p.role === 's' ? p.scan : p.leap), p.found, p.hits, p.fists, p.ack || 0]) });
     return g;
   }
   return { create, shape, HIDE, SEEK, SHOW, CHANGE, FISTS, RADAR, RANGE, COUNTER, NEAR, STUN, GHOST };
