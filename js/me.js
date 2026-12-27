@@ -18,7 +18,7 @@ const UI = {
   sheet(name, title, { foot = [], shut, page, back: up } = {}) {
     document.querySelector('.' + name)?.remove(); const from = document.activeElement, body = UI.el('div', { className: 'sbody' }), note = UI.el('p', { className: 'vnote' }); note.setAttribute('role', 'status'); const close = () => { removeEventListener('keydown', key, true); box.remove(); if (!Cloud.game && !document.querySelector('.sheet')) document.body.classList.remove('locked'); UI.still(); from?.focus?.({ preventScroll: true }); shut?.(); }, key = e => { if (e.key === 'Escape' && !document.querySelector('.arena') && document.body.lastElementChild === box) { e.stopPropagation(); e.preventDefault(); back.click(); } };
     const back = UI.btn('Back', () => { if (!up?.()) close(); }, page ? 'pback' : 'act back'), box = UI.el('div', { className: 'voices sheet ' + name }, UI.el('div', { className: 'shead' }, page ? back : UI.el('i', { className: 'dots' }), UI.el('h2', { textContent: title })), note, body, ...(page ? [] : [UI.el('div', { className: 'sfoot' }, back, ...foot)])); box.setAttribute('role', page ? 'region' : 'dialog'); if (!page) box.setAttribute('aria-modal', 'true'); else box.classList.add('page'); box.setAttribute('aria-label', title); addEventListener('keydown', key, true); document.body.classList.add('locked'); document.body.append(box); UI.still(); if (!page) back.focus({ preventScroll: true });
-    return { box, body, close, back, say: t => { note.textContent = t; } };
+    return { box, body, close, back, say: t => { note.textContent = t; clearTimeout(note.off); if (t && name === 'studio') note.off = setTimeout(() => { note.textContent = ''; }, 4200); } };
   }
 };
 const Me = (() => {
@@ -33,6 +33,10 @@ const Me = (() => {
     // the share of the way to the next level
     get span() { const l = Me.level - 1; return [Me.plays - l * l * 2, (l + 1) ** 2 * 2 - l * l * 2]; },
     get part() { const l = Me.level - 1, a = l * l * 2, b = (l + 1) ** 2 * 2; return Math.min(1, (Me.plays - a) / (b - a)); },
+    // coins come from playing, never from money; the look is a short text that the wardrobe can read
+    get coins() { const c = Math.floor(Number(Store.get('me.coins', 600))); return c >= 0 ? c : 0; }, set coins(n) { Store.set('me.coins', Math.max(0, Math.min(999999, Math.floor(n)))); changed(); }, get owns() { const l = Store.get('me.items', []); return Array.isArray(l) ? l : []; }, get look() { return String(Store.get('me.look', '')); }, set look(v) { Store.set('me.look', v); changed(); },
+    // once a day
+    gift() { const d = new Date().toDateString(); if (Store.get('me.day', '') === d) return 0; Store.set('me.day', d); Me.coins += 100; return 100; },
     // cut a square from the middle of a photo and keep a small copy on this device only
     async pick(file) { const u = URL.createObjectURL(file); try { const i = new Image(); i.src = u; await i.decode(); const s = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 192; c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 192, 192); let d = c.toDataURL('image/webp', .82); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', .85); Store.set('me.photo', d); changed(); return true; } catch { return false; } finally { URL.revokeObjectURL(u); } },
     // the picture as an element: a photo, or one of the drawn faces

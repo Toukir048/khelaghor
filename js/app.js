@@ -24,7 +24,7 @@
     audio() { if (!sound) return null; try { context(); if (audio.state !== 'running') audio.resume?.()?.catch(() => {}); return audio; } catch { return null; } },
     hint(text) { $('hint').textContent = text; },
     sound: beep,
-    played() { if (game) Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); },
+    played() { if (game) { Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); Me.coins += 20; } },
     covered: () => !$('overlay').hidden,
     hud(rows) { $('hud').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('hud').className = rows.length > 4 ? 'many' : ''; },
     overlay(title, text, label, run) {

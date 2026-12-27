@@ -24,7 +24,7 @@ const Room = {
         if (closed || !m || typeof m !== 'object') return; l.heard = performance.now();
         if (m.t === 'hi' && l.pid === undefined) {
           const id = Array.from({ length: max }, (_, i) => i).find(i => !r.roster.some(p => p.id === i)), no = r.busy ? 'busy' : id === undefined ? 'full' : ''; if (no) { send(l, { t: 'no', why: no }); setTimeout(() => l.close(), 1500); return; }
-          const a = r.roster.filter(p => !p.team).length; l.pid = id; links.push(l); r.roster.push({ id, name: Room.clean(m.name), who: Room.num(m.who, 0, 3) | 0, team: a > r.roster.length - a ? 1 : 0 }); send(l, { t: 'ok', id }); r.tell();
+          const a = r.roster.filter(p => !p.team).length; l.pid = id; links.push(l); r.roster.push({ id, name: Room.clean(m.name), who: Room.num(m.who, 0, 3) | 0, look: String(m.look || '').replace(/[^\w.]/g, '').slice(0, 160), team: a > r.roster.length - a ? 1 : 0 }); send(l, { t: 'ok', id }); r.tell();
         } else if (l.pid === undefined) return; else if (m.t === 'team' && !r.busy) { const p = r.roster.find(q => q.id === l.pid); if (p) p.team = m.team === 1 ? 1 : 0; r.tell(); } else if (m.t !== 'beat') on.data(m, l.pid);
       }); l.on('close', () => drop(l)); l.on('error', () => drop(l));
     };

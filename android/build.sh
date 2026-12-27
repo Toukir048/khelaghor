@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: build.sh versionCode versionName   -> Khelaghor.apk for the site and Khelaghor.aab for Google Play
 set -e; cd /home/claude/android; SITE=/home/claude/khelaghor; J=/usr/lib/android-sdk/platforms/android-23/android.jar; export JAVA_TOOL_OPTIONS=
-rm -rf out assets; mkdir -p out/c assets; rsync -a --exclude .git --exclude '*.apk' --exclude README.md --exclude /app --exclude /android --exclude /server --exclude /sw.js --exclude /sitemap.xml $SITE/ assets/www/ 2>/dev/null || (mkdir -p assets/www && tar -C $SITE --exclude=.git --exclude='*.apk' --exclude=README.md --exclude=./app --exclude=./android -cf - . | tar -C assets/www -xf -)
+rm -rf out assets; mkdir -p out/c assets; rsync -a --exclude .git --exclude '*.apk' --exclude README.md --exclude /app --exclude /android --exclude /server --exclude /tools --exclude /sw.js --exclude /sitemap.xml $SITE/ assets/www/ 2>/dev/null || (mkdir -p assets/www && tar -C $SITE --exclude=.git --exclude='*.apk' --exclude=README.md --exclude=./app --exclude=./android --exclude=./tools -cf - . | tar -C assets/www -xf -)
 python3 - <<'P'
 from PIL import Image
 import os

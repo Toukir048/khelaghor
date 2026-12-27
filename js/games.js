@@ -4,7 +4,7 @@ const CATALOG = (() => {
   return [
     { id: 'tdm', name: 'Fire Circle', art: 'c-tdm.webp', pads: true, files: [...battle, 'tdm'], score: () => `${Store.get('tdm.stats', {}).k || 0} kills` },
     { id: 'cubes', name: 'Block Island', art: 'c-cubes.webp', pads: true, files: [...people, 'cubes-world', 'cubes-life', 'cubes-dragon', 'cubes-orders', 'blockman', 'cubes-view', 'cubes'], score: () => `${Store.get('cubes.stats', {}).b || 0} built` },
-    { id: 'hide', name: 'Hide and Seek', art: 'c-hide.webp', pads: true, files: [...battle, 'hide-maps', 'hide-sim', 'kid', 'hide'], score: won('hide.stats') },
+    { id: 'hide', name: 'Hide and Seek', art: 'c-hide.webp', pads: true, files: [...battle, 'wardrobe', 'avatar', 'hide-maps', 'hide-sim', 'hide'], score: won('hide.stats') },
     { id: 'headball', name: 'Header Soccer', art: 'c-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },
     { id: 'ludo', name: 'Ludo', art: 'c-ludo.svg', files: ['people', 'ludo-rules', 'ludo-view', 'ludo'], score: won('ludo.stats') },
     { id: 'car', name: 'Highway Rush', art: 'c-car.svg', files: ['car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
@@ -19,5 +19,6 @@ const Loader = {
   version: /v=(\d+)/.exec(document.currentScript?.src || '')?.[1] || '1', got: new Map(),
   url: f => `js/${f}.js?v=${Loader.version}`,
   file(f) { if (!Loader.got.has(f)) Loader.got.set(f, new Promise((ok, no) => { const s = document.createElement('script'); s.src = Loader.url(f); s.async = false; s.onload = ok; s.onerror = () => { s.remove(); Loader.got.delete(f); no(new Error(f)); }; document.head.append(s); })); return Loader.got.get(f); },
+  lib(f) { const k = '/' + f; if (!Loader.got.has(k)) Loader.got.set(k, new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/vendor/${f}.min.js`; s.onload = ok; s.onerror = () => { s.remove(); Loader.got.delete(k); no(new Error(f)); }; document.head.append(s); })); return Loader.got.get(k); },
   async game(id) { const g = CATALOG.find(g => g.id === id); await Promise.all(g.files.map(Loader.file)); return GAMES.find(g => g.id === id); }
 };
