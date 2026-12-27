@@ -79,7 +79,8 @@
   const filled = () => !!document.fullscreenElement, fill = () => { if (window.KhelaPhone || filled()) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* the window itself is filled anyway */ } };
   const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); state = ''; sheet(''); cab.classList.remove('front', 'quick', 'full', 'acting'); $('front').hidden = true; if (game) cab.classList.remove('g-' + game.id); $('options').replaceChildren(); $('setup').hidden = true; };
   let from = 0; const open = async id => {
-    const next = CATALOG.find(g => g.id === id); if (!next) return home();
+    const next = CATALOG.find(g => g.id === id); if (!next) return home(); if (Gate.up) return;   // after the login
+
     if (!game) from = scrollY; Cloud.at(null); clear(); game = next; cab.classList.add('g-' + id, FULL.includes(id) ? 'full' : 'quick'); Cloud.game = next.id; document.body.classList.add('ingame'); Store.set('last', id); Store.set('recent', [id, ...Store.get('recent', []).filter(q => q !== id)].slice(0, 6)); page('home'); cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
     $('name').textContent = game.name; $('hint').textContent = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'Loading ' + game.name })); fit(); let g; try { g = await Loader.game(id); } catch { if (game === next) { $('stage').innerHTML = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'This game did not load. Check your internet.' }), UI.btn('Try again', () => open(id), 'act main')); } return; }
     if (game !== next || play) return; $('stage').innerHTML = ''; $('hint').textContent = g.hint; if (cab.classList.contains('quick')) cab.classList.add('front'); play = g.mount($('stage'), api); tabs(); if (cab.classList.contains('quick')) front(); fit();
@@ -146,5 +147,11 @@
     const next = /app\.js\?v=(\d+)/.exec(t)?.[1]; let tried = ''; try { tried = sessionStorage.getItem('khelaghor-new'); } catch { return; }
     if (!next || +next <= +mine || tried === next || game) return; sessionStorage.setItem('khelaghor-new', next); location.reload();
   }).catch(() => {});
-  UI.still(); label(); tabs(); if (idOf(location.hash)) open(idOf(location.hash));
+  UI.still(); label(); tabs();
+  // Nobody plays without an account. Whoever is not logged in sees the login page first; an invite to a room waits behind it.
+  Gate.open = () => { paint(); route(); if (Club.show) Club.refresh?.(); }; const toast = t => { const e = UI.el('p', { className: 'toast', textContent: t }); e.setAttribute('role', 'status'); document.body.append(e); setTimeout(() => e.remove(), 5000); };
+  const fromGoogle = async t => { const r = await Cloud.back(t); if (r?.hash && !location.hash) { try { history.replaceState(null, '', r.hash); } catch { /* the address is optional */ } } if (r?.link) { toast(r.linked ? 'Google is connected.' : r.error); return; } if (!r) { Gate.check(); return; } if (Gate.up) { if (r.error) Gate.up.say(r.error); else Gate.up.done(r); return; } if (Cloud.me && !r.fresh) { Me.tell(); return; } Gate.show(r); };
+  const pass = Cloud.returned(); if (pass !== null) await0(fromGoogle(pass)); else begin(); function begin() { Gate.check(); if (!Gate.up && idOf(location.hash)) open(idOf(location.hash)); } function await0(p) { p.catch(() => {}).then(begin); }
+  window.onGoogle = () => { const t = Cloud.returned(); if (t) fromGoogle(t); };
+  new MutationObserver(() => Gate.check()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }

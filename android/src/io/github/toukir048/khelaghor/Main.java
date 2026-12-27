@@ -53,6 +53,7 @@ public class Main extends Activity {
   volatile boolean offline;
   volatile boolean updating;
   static Main live;
+  String login = "";
   int held;
 
   @Override protected void onCreate(Bundle state) {
@@ -86,7 +87,22 @@ public class Main extends Activity {
     pack();
     backKey();
     offline = !online();
+    if (state == null) signed(getIntent());
     open();
+  }
+
+  /** Back from the Google login in the browser: the page fetches the pass with KhelaPhone.login(), and only takes it when it asked for one. */
+  boolean signed(Intent i) {
+    Uri u = i == null || !Intent.ACTION_VIEW.equals(i.getAction()) ? null : i.getData();
+    if (u == null || !"khelaghor".equals(u.getScheme()) || !u.isHierarchical()) return false;
+    String t = u.getQueryParameter("t");
+    if (t == null || !t.matches("[A-Za-z0-9._-]{20,4000}")) return false;
+    synchronized (this) { login = t; }
+    return true;
+  }
+  @Override protected void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    if (signed(i)) web.evaluateJavascript("window.onGoogle&&onGoogle()", null);
   }
 
   /** Always asks the site for its newest page, so an old saved copy is never played. */
@@ -165,6 +181,7 @@ public class Main extends Activity {
     @JavascriptInterface public String name() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     @JavascriptInterface public void turn(final String how) { runOnUiThread(new Runnable() { @Override public void run() { Main.this.turn("side".equals(how)); } }); }
     @JavascriptInterface public void update() { runOnUiThread(new Runnable() { @Override public void run() { Updater.go(Main.this); } }); }
+    @JavascriptInterface public String login() { synchronized (Main.this) { String t = login; login = ""; return t; } }
     /** Where this copy came from: play or site. */
     @JavascriptInterface public String store() { return Updater.STORE; }
   }
