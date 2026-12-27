@@ -13,7 +13,7 @@ const Room = {
   open({ prefix, code, max = 4, card, on }) {
     const r = { host: !code, code: code || '', me: 0, roster: [], busy: false, ready: false }, LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let peer = null, links = [], up = null, closed = false, heard = performance.now(), seen = {}, seq = 0, limit = 0;
     const send = (l, m) => { if (l?.open) try { l.send(m); } catch { /* closing */ } }, fail = t => { if (closed) return; r.close(); on.fail(t); };
-    r.send = m => send(up, m); r.all = m => { m.q = ++seq; for (const l of links) send(l, m); };
+    r.send = m => send(up, m); r.to = (id, m) => { m.q = ++seq; send(links.find(l => l.pid === id), m); }; r.all = m => { m.q = ++seq; for (const l of links) send(l, m); };
     const talk = p => Talk.start({ peer: p, me: () => r.me, list: () => r.roster, teams: () => /head/.test(prefix) && r.roster.length > 2 }), addr = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 80);
     r.close = () => { if (!closed && r.ready) Cloud.at(null); if (!closed) Talk.stop(); closed = true; clearTimeout(limit); stop(); links = []; up = null; peer?.destroy(); peer = null; };
     r.tell = () => { r.all({ t: 'roster', r: r.roster }); on.roster(); Talk.update(); };

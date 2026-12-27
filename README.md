@@ -10,13 +10,14 @@ Eleven browser games in plain HTML, CSS and JavaScript. No build step.
 - My character: a person of your own for the profile and for Hide and Seek, with 8 face shapes, 12 hair styles, clothes, shoes, hats, glasses and wings bought with coins earned by playing. The people are sculpted by the scripts in `tools/avatar`.
 - Header Soccer, 3D football against the computer, 2 players on one device, or up to 4 players online with a room code
 - Ludo, and snakes and ladders: against the computer, 2 to 4 players on one device, or online with a room code
+- Last Card, a colour card game for 2 to 4 players: against the computer, passing one device around, or online with a room code
 - Mango Snake
 - 2048 (with undo)
 - Memory Match (12, 16 or 20 cards)
 - XO against the computer (easy, medium, hard) or 2 players on one device
 - Brick Breaker
 
-Best scores, coins, cars, match stats, settings and unfinished 2048, Memory, XO and Ludo boards are saved in `localStorage` under the key `khelaghor:v1`.
+Best scores, coins, cars, match stats, settings and unfinished 2048, Memory, XO, Ludo and Last Card games are saved in `localStorage` under the key `khelaghor:v1`.
 
 ## How online play works
 
