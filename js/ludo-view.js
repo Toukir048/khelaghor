@@ -24,10 +24,10 @@ const LudoView = (() => {
       for (const [x, y] of YARD) { g.beginPath(); g.arc(x * U, y * U, 27, 0, TAU); g.fillStyle = C.c; g.fill(); g.beginPath(); g.arc(x * U, y * U + 2, 22, 0, TAU); g.fillStyle = C.d; g.fill(); g.beginPath(); g.arc(x * U, y * U + 4, 20, 0, TAU); g.fillStyle = C.c; g.fill(); }
       g.fillStyle = C.c; for (let i = 51; i < 56; i++) g.fillRect(280, (64 - i) * U, U, U); g.fillRect(240, 520, U, U);
       g.beginPath(); g.moveTo(300, 300); g.lineTo(240, 360); g.lineTo(360, 360); g.closePath(); g.fillStyle = f; g.fill(); g.strokeStyle = '#fffaf0'; g.lineWidth = 3; g.stroke();
-      g.strokeStyle = '#3a2430'; g.lineWidth = 1; for (let r = 9; r < 15; r++) for (let c = 6; c < 9; c++) g.strokeRect(c * U, r * U, U, U);
+      g.strokeStyle = '#26345c'; g.lineWidth = 1; for (let r = 9; r < 15; r++) for (let c = 6; c < 9; c++) g.strokeRect(c * U, r * U, U, U);
       star(g, 260, 540, 13); g.fillStyle = '#ffffffe6'; g.fill(); star(g, 340, 500, 13); g.fillStyle = '#e8dcc8'; g.fill(); g.strokeStyle = '#8a7468'; g.lineWidth = 1.5; g.stroke();   // safe squares
       g.fillStyle = C.c; g.beginPath(); g.moveTo(300, 566); g.lineTo(312, 584); g.lineTo(304, 584); g.lineTo(304, 594); g.lineTo(296, 594); g.lineTo(296, 584); g.lineTo(288, 584); g.fill();
-      g.strokeStyle = '#3a2430'; g.lineWidth = 2; g.strokeRect(0, 360, 240, 240); g.restore();
+      g.strokeStyle = '#26345c'; g.lineWidth = 2; g.strokeRect(0, 360, 240, 240); g.restore();
     }
   };
 
@@ -36,7 +36,7 @@ const LudoView = (() => {
   const paths = {}; Object.entries(Ludo.SNAKES).forEach(([h, t], n) => { paths[h] = bend(snakeSpot(+h), snakeSpot(t), n); });
   const snakeBoard = g => {
     const T = ['#fff6dc', '#ffd98a', '#c9ecc2', '#ffc9b0', '#bfe0f5'];
-    for (let n = 1; n <= 100; n++) { const [x, y] = snakeSpot(n), r = Math.floor((n - 1) / 10), c = Math.round((x - 30) / 60); g.fillStyle = T[(c + r * 2) % 5]; g.fillRect(x - 30, y - 30, 60, 60); g.fillStyle = '#4a2f26'; g.font = '700 15px "Baloo Da 2",system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(n, x - 25, y - 27); }
+    for (let n = 1; n <= 100; n++) { const [x, y] = snakeSpot(n), r = Math.floor((n - 1) / 10), c = Math.round((x - 30) / 60); g.fillStyle = T[(c + r * 2) % 5]; g.fillRect(x - 30, y - 30, 60, 60); g.fillStyle = '#4a2f26'; g.font = '700 15px "Chakra Petch","Baloo Da 2",system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(n, x - 25, y - 27); }
     g.strokeStyle = '#4a2f2655'; g.lineWidth = 1; for (let i = 1; i < 10; i++) { g.strokeRect(0, i * 60, W, 0); g.strokeRect(i * 60, 0, 0, W); }
     star(g, 32, 34, 17); g.fillStyle = '#e8590c'; g.fill();
     for (const [a, b] of Object.entries(Ludo.LADDERS)) {

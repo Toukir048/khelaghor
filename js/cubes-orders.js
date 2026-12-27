@@ -1,4 +1,4 @@
-// Itkhola: what a command block understands. run(text, at, api) does it and returns a line to show.
+// Block Island: what a command block understands. run(text, at, api) does it and returns a line to show.
 const Orders = (() => {
   const { B, N, H, WATER, SEA } = Cubes, TIMES = { morning: .06, day: .12, noon: .22, evening: .47, night: .72, midnight: .75, shokal: .06, dupur: .22, bikal: .4, shondha: .47, raat: .72, rat: .72 };
   const BLOCKS = new Map(); B.forEach((b, i) => { if (b && !b.own) BLOCKS.set(b.name.toLowerCase().replace(/ /g, '_'), i); }); for (const [a, k] of [['air', 0], ['stone_wall', 5], ['wood', 7], ['brick', 9], ['wall', 5], ['dirt', 2], ['mati', 2], ['balu', 3], ['it', 9], ['pani', WATER], ['kach', 17], ['alo', 18], ['light', 18]]) BLOCKS.set(a, k);

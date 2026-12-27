@@ -3,7 +3,7 @@
 const TDM = (() => {
   let HX = 30, HZ = 20;                                      // half the size of the current map
   const RAD0 = .4, TALL = 1.8, LOW = 1.25, FLAT = .5, GOAL = 40, LENGTH = 360, TEAM = 4, SOLO = 20;
-  const MODES = ['Team battle', 'Free for all', 'Battle royale'], MAPS = ['Container yard', 'Old town', 'Green village', 'Sonar Char (full map)'];   // the safe circle of a battle royale: metres from the middle at a given time
+  const MODES = ['Team battle', 'Free for all', 'Battle royale'], MAPS = ['Container yard', 'Old town', 'Green village', 'Golden Island (full map)'];   // the safe circle of a battle royale: metres from the middle at a given time
   const zone = t => HX > 90 ? Math.max(3, Math.hypot(HX, HZ) + 1 - Math.max(0, t - 45) * .56) : Math.max(3, Math.hypot(HX, HZ) + 1 - Math.max(0, t - 18) * (HX > 40 ? .44 : .34));
   const GUNS = [
     { name: 'Rifle', dmg: 24, wait: .1, mag: 30, load: 2, spread: .016, kick: .011, n: 1, zoom: 48, auto: true },
@@ -50,7 +50,7 @@ const TDM = (() => {
     ['crate', -15.8, -9.6, 1.2, 1.2, 1.15], ['crate', -14.4, 9.2, 1.2, 1.2, 1.15], ['crate', -30.6, -4.6, 1.2, 1.2, 1.15], ['crate', -.8, -18.6, 1.2, 1.2, 1.15], ['drum', -16.2, -17.4, .7, .7, 1], ['drum', -15.4, -17.9, .7, .7, 1], ['drum', -31.2, 21.2, .7, .7, 1],
     ...[[-10, -8.6], [-26, -7], [-29, 6.5], [-12, 18.4], [-23, 19], [-41, -14.5], [-31.5, -24], [-18.5, -31], [-1.8, -31.5], [-10.5, 24], [-20, 30], [-33, 31.5], [-44.5, 30.5], [-41.8, 1], [-3.6, 20.4], [-13, -15.4], [-44.8, -31], [-7, 11.2], [-24.6, 3.8]].map(([x, z]) => ['tree', x, z, .5, .5, 6])
   ];
-  // Sonar Char: the full map. Two villages, a depot, fields, woods and a stream with three bridges, then the same turned round.
+  // Golden Island: the full map. Two villages, a depot, fields, woods and a stream with three bridges, then the same turned round.
   const HOMES2 = [[-70, -48, 10, 8, 0], [-54, -51, 9, 7, 1], [-73, -31, 9, 7, 1], [-55, -33, 10, 8, 0], [-39, -43, 8, 7, 0], [-75, 30, 9, 7, 1], [-60, 43, 10, 8, 0], [-44, 33, 9, 7, 1], [-82, 52, 8, 7, 0], [-24, -11, 10, 8, 0], [-22, 15, 9, 7, 1], [-19, -60, 9, 7, 0], [-90, -5, 8, 9, 0]];
   const STREAM = [[-8, -110], [-7, -90], [-3, -60], [6, -35], [-5, -14], [0, 0], [5, 14], [-6, 35], [3, 60], [7, 90], [8, 110]], ROADS = [[[-115, 6], [-84, 5], [-60, -4], [-34, 1], [-14, -1], [0, 0], [14, 1], [34, -1], [60, 4], [84, -5], [115, -6]], [[-62, -4], [-63, -22], [-62, -42], [-61, -59], [-44, -60], [-28, -50], [6, -35], [30, -35], [36, -22], [52, -4]], [[62, 4], [63, 22], [62, 42], [61, 59], [44, 60], [28, 50], [-6, 35], [-30, 35], [-36, 22], [-52, 4]]];
   const CHAR = (() => {

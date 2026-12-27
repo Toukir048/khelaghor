@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delete your account | Khelaghor</title>
+<meta name="description" content="Delete your Khelaghor account and everything saved with it.">
+<link rel="canonical" href="https://toukir048.github.io/khelaghor/delete-account.html">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="legal.css?v=23">
+</head>
+<body>
+<main>
+<a class="back" href="./">Back to Khelaghor</a>
+<h1>Delete your account</h1>
+<p>Last changed: 27 December 2026</p>
+<section><h2>What is deleted</h2><p>Your player name, picture, password, best scores, friends, friend requests and messages are removed at once and cannot be brought back. Scores and settings on your own device stay until you clear them in the game or uninstall it.</p></section>
+<section><h2>Delete now</h2><form id="f"><label>Player name<input id="n" autocomplete="username" maxlength="12" required></label><label>Password<input id="p" type="password" autocomplete="current-password" maxlength="60" required></label><button id="b" type="submit">Delete my account</button><p id="s" role="status"></p></form></section>
+<section><h2>Forgot the password?</h2><p>Open the game, choose Me, Account, Forgot password, and use your rescue code to set a new one. Then come back here. If you have lost the code too, write your player name to the contact email on the app's store page.</p></section>
+
+</main>
+<script src="js/cloud-config.js?v=23"></script>
+<script>
+const $ = id => document.getElementById(id), call = async (fn, a) => { const r = await fetch(CLOUD.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CLOUD.key }, body: JSON.stringify(a) }); if (!r.ok) throw 0; return r.json(); }; let sure = false;
+$('f').oninput = () => { sure = false; $('b').textContent = 'Delete my account'; };
+$('f').onsubmit = async e => { e.preventDefault(); if (!sure) { sure = true; $('b').textContent = 'Yes, delete it for good'; $('s').textContent = 'This cannot be undone. Press again to delete.'; return; } $('b').disabled = true; $('s').textContent = 'Deleting';
+  try { const pass = $('p').value, r = await call('kg_login', { name: $('n').value.trim(), pass }); if (r.error) throw r; const d = await call('kg_remove', { token: r.token, pass }); if (d.error) throw d; try { localStorage.removeItem('khelaghor:me'); } catch { /* blocked */ } $('f').reset(); $('s').textContent = 'Your account is deleted.'; } catch (x) { $('s').textContent = x.error || 'No connection. Check your internet and try again.'; } $('b').disabled = false; sure = false; $('b').textContent = 'Delete my account'; };
+</script>
+</body>
+</html>

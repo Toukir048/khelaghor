@@ -1,5 +1,5 @@
 GAMES.push({
-  id: 'car', name: 'Highway rush', tab: 'Car', hint: 'Hold the left or right side to steer, or use arrow keys. Down brakes, Space pauses.',
+  id: 'car', name: 'Highway Rush', tab: 'Car', hint: 'Hold the left or right side to steer, or use arrow keys. Down brakes, Space pauses.',
   icon: '<path d="M10 17l3-8q1-2 3-2h8q2 0 3 2l3 8z" fill="#5b8bb8"/><rect x="5" y="16" width="30" height="13" rx="4" fill="#e2352b"/><rect x="7" y="27" width="7" height="7" rx="2" fill="#6b5a78"/><rect x="26" y="27" width="7" height="7" rx="2" fill="#6b5a78"/><circle cx="11" cy="22" r="2.5" fill="#ffc233"/><circle cx="29" cy="22" r="2.5" fill="#ffc233"/>',
   summary: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km`,
   mount(root, api) {
@@ -136,7 +136,7 @@ GAMES.push({
     const garage = () => {
       const have = Store.get('car.coins', 0);
       if (state === 'play') return api.options([{ label: 'Pause', run: pause }]);
-      api.options([...CARS.map((k, i) => ({
+      api.options([...CARS.map((k, i) => ({ in: 'Car',
         label: own.includes(i) ? k.name : `${k.name}, ${k.cost} coins`, on: i === pick, off: state === 'pause' || !own.includes(i) && have < k.cost,
         run() {
           if (!own.includes(i)) { own = [...own, i]; Store.set('car.owned', own); Store.set('car.coins', have - k.cost); api.sound('win'); }
@@ -149,7 +149,7 @@ GAMES.push({
     cv.addEventListener('pointermove', e => { if (touch) side(e); });
     for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { touch = 0; });
     reset(); draw(); hud(); garage();
-    api.overlay('Highway rush', 'Dodge traffic, collect coins, buy faster cars.', 'Drive', start);
+    api.overlay('Highway Rush', 'Dodge traffic, collect coins, buy faster cars.', 'Drive', start);
     return {
       key(k) { if (['left', 'right', 'down'].includes(k)) { if (state === 'play') held[k] = true; return true; } if (k === 'space' && state === 'play') { pause(); return true; } },
       keyup(k) { held[k] = false; }, pause, destroy() { stop(); bank(); }

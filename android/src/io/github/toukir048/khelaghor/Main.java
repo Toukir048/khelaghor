@@ -2,12 +2,10 @@ package io.github.toukir048.khelaghor;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
-import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -30,14 +28,19 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Shows the Khelaghor site full screen. Pictures, models and sounds come from the app itself; with no internet, everything does. */
 public class Main extends Activity {
@@ -63,7 +66,7 @@ public class Main extends Activity {
       getWindow().setAttributes(p);
     } catch (Exception e) { /* keep the default */ }
     web = new WebView(this);
-    web.setBackgroundColor(Color.rgb(43, 15, 51));
+    web.setBackgroundColor(Color.rgb(85, 192, 208));
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
@@ -80,6 +83,8 @@ public class Main extends Activity {
       @Override public void onDownloadStart(String url, String agent, String about, String type, long size) { say("To save this file, open the site in Chrome."); }
     });
     setContentView(web);
+    pack();
+    backKey();
     offline = !online();
     open();
   }
@@ -90,6 +95,45 @@ public class Main extends Activity {
     h.put("Cache-Control", "no-cache");
     h.put("Pragma", "no-cache");
     web.loadUrl(HOME, h);
+  }
+
+  /** The files that lie in the app with exactly the version that the site asks for are read from the app. */
+  final Set<String> packed = new HashSet<String>();
+  String version = "";
+  String read(String file) throws IOException {
+    InputStream in = getAssets().open("www/" + file);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] part = new byte[16384];
+    int k;
+    while ((k = in.read(part)) > 0) out.write(part, 0, k);
+    in.close();
+    return out.toString("UTF-8");
+  }
+  void pack() {
+    try {
+      Matcher m = Pattern.compile("\"((?:textures|models|audio|js/vendor)/[^\"]+)\"").matcher(read("js/packs.js"));
+      while (m.find()) packed.add(m.group(1));
+      m = Pattern.compile("js/app\\.js\\?v=(\\d+)").matcher(read("index.html"));
+      if (m.find()) version = "v=" + m.group(1);
+    } catch (IOException e) { /* then everything comes from the site */ }
+  }
+
+  /** From Android 16 on, the back gesture comes through a callback instead of onBackPressed. */
+  void backKey() {
+    if (Build.VERSION.SDK_INT < 36) return;
+    try {
+      final Class<?> type = Class.forName("android.window.OnBackInvokedCallback");
+      Object call = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, new InvocationHandler() {
+        @Override public Object invoke(Object self, Method m, Object[] a) {
+          if ("onBackInvoked".equals(m.getName())) { onBackPressed(); return null; }
+          if ("equals".equals(m.getName())) return self == a[0];
+          if ("hashCode".equals(m.getName())) return System.identityHashCode(self);
+          return "toString".equals(m.getName()) ? "back" : null;
+        }
+      });
+      Object to = Activity.class.getMethod("getOnBackInvokedDispatcher").invoke(this);
+      Class.forName("android.window.OnBackInvokedDispatcher").getMethod("registerOnBackInvokedCallback", int.class, type).invoke(to, 0, call);
+    } catch (Exception e) { /* the system's own way back stays */ }
   }
 
   boolean online() {
@@ -120,53 +164,13 @@ public class Main extends Activity {
     @JavascriptInterface public int version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (PackageManager.NameNotFoundException e) { return 0; } }
     @JavascriptInterface public String name() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     @JavascriptInterface public void turn(final String how) { runOnUiThread(new Runnable() { @Override public void run() { Main.this.turn("side".equals(how)); } }); }
-    @JavascriptInterface public void update() { if (updating) return; updating = true; new Thread(new Update()).start(); }
+    @JavascriptInterface public void update() { runOnUiThread(new Runnable() { @Override public void run() { Updater.go(Main.this); } }); }
+    /** Where this copy came from: play or site. */
+    @JavascriptInterface public String store() { return Updater.STORE; }
   }
 
   void tell(final String state, final int n) {
     runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("window.onAppUpdate&&onAppUpdate('" + state + "'," + n + ")", null); } });
-  }
-
-  /** Fetches the new version from the site and hands it to Android, which checks that it is signed with the same key and asks before installing. */
-  class Update implements Runnable {
-    @Override public void run() {
-      PackageInstaller.Session s = null;
-      HttpURLConnection c = null;
-      try {
-        c = (HttpURLConnection) new URL(HOME + "app/Khelaghor.apk?t=" + System.currentTimeMillis()).openConnection();
-        c.setUseCaches(false);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(20000);
-        c.setRequestProperty("Accept-Encoding", "identity");
-        if (c.getResponseCode() != 200) throw new IOException("no file");
-        long all = c.getContentLength(), got = 0;
-        PackageInstaller p = getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams o = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        o.setAppPackageName(getPackageName());
-        int id = p.createSession(o);
-        s = p.openSession(id);
-        InputStream in = c.getInputStream();
-        OutputStream out = s.openWrite("khelaghor", 0, all);
-        byte[] part = new byte[65536];
-        int k, shown = -1;
-        while ((k = in.read(part)) > 0) {
-          out.write(part, 0, k);
-          got += k;
-          int pc = all > 0 ? (int) (got * 100 / all) : 0;
-          if (pc != shown) { shown = pc; tell("load", pc); }
-        }
-        if (all > 0 && got != all) throw new IOException("cut off");
-        s.fsync(out);
-        out.close();
-        in.close();
-        Intent done = new Intent(Main.this, Installed.class);
-        s.commit(PendingIntent.getBroadcast(Main.this, id, done, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 1 << 25 : 0)).getIntentSender());
-        s.close();
-      } catch (Exception e) {
-        if (s != null) try { s.abandon(); } catch (Exception f) { /* already closed */ }
-        tell("fail", 0);
-      } finally { if (c != null) c.disconnect(); updating = false; }
-    }
   }
 
   static String type(String path) {
@@ -177,6 +181,9 @@ public class Main extends Activity {
       case "css": return "text/css";
       case "json": return "application/json";
       case "webmanifest": return "application/manifest+json";
+      case "svg": return "image/svg+xml";
+      case "woff2": return "font/woff2";
+      case "jpg": return "image/jpeg";
       case "webp": return "image/webp";
       case "png": return "image/png";
       case "mp3": return "audio/mpeg";
@@ -199,15 +206,14 @@ public class Main extends Activity {
       if (!"GET".equals(r.getMethod()) || !HOST.equals(u.getHost()) || path == null || !path.startsWith(ROOT)) return null;
       String file = path.substring(ROOT.length());
       if (file.isEmpty()) file = "index.html";
-      // The big files carry a version. Only the version packed in the app is served from it.
-      String q = u.getQuery() == null ? "" : u.getQuery();
-      boolean packed = file.startsWith("textures/") && q.equals(Packed.TEXTURES) || file.startsWith("audio/") && q.equals(Packed.AUDIO) || file.startsWith("models/") && q.equals(file.endsWith(".json") ? Packed.MOVES : Packed.MODELS);
-      if (!packed && !offline) return null;
+      String q = u.getQuery();
+      boolean here = packed.contains(q == null ? file : file + "?" + q) || !version.isEmpty() && version.equals(q) && (file.startsWith("js/") || file.endsWith(".css")) || file.startsWith("img/") || file.startsWith("fonts/");
+      if (!here && !offline) return null;
       try {
         Map<String, String> h = new HashMap<String, String>();
         h.put("Cache-Control", "no-cache");
         String t = type(file);
-        WebResourceResponse a = new WebResourceResponse(t, t.startsWith("text/") || t.contains("json") || t.contains("javascript") ? "utf-8" : null, getAssets().open("www/" + file));
+        WebResourceResponse a = new WebResourceResponse(t, t.startsWith("text/") || t.contains("json") || t.contains("javascript") || t.contains("svg") ? "utf-8" : null, getAssets().open("www/" + file));
         a.setResponseHeaders(h);
         return a;
       } catch (IOException e) { return null; }
@@ -259,6 +265,8 @@ public class Main extends Activity {
 
   /** Back opens the menu of a running match or returns to the list of games; twice on the list leaves the app. */
   @Override public void onBackPressed() {
+    String at = web.getUrl();
+    if (at != null && at.split("[?#]")[0].endsWith(".html") && web.canGoBack()) { web.goBack(); return; }
     web.evaluateJavascript("window.goBack?goBack():false", new ValueCallback<String>() { @Override public void onReceiveValue(String done) {
       if ("true".equals(done)) return;
       long t = System.currentTimeMillis();

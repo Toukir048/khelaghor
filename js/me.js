@@ -1,0 +1,41 @@
+// Small helpers for the sheets, and the player on this device: name, picture and level.
+const UI = {
+  el(t, p = {}, ...k) { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; },
+  btn: (text, onclick, cls = '') => UI.el('button', { type: 'button', textContent: text, onclick, className: cls }),
+  // a framed panel with its title set into the top line
+  panel: (title, ...rows) => UI.el('fieldset', { className: 'frame' }, ...(title ? [UI.el('legend', { textContent: title })] : []), ...rows),
+  row(label, ...right) { const r = UI.el('div', { className: 'line' }, UI.el('span', {}, ...[].concat(label)), UI.el('div', {}, ...right)); return r; },
+  slider(label, { min = 0, max = 100, step = 5, value, unit = '%', set }) {
+    const id = 's-' + label.toLowerCase().replace(/\W+/g, '-'), i = UI.el('input', { type: 'range', id, min, max, step, value }), out = UI.el('output', { htmlFor: id }), show = () => { i.style.setProperty('--v', (i.value - min) / (max - min) * 100 + '%'); out.textContent = i.value + unit; }; i.oninput = () => { show(); set(+i.value); }; show();
+    return UI.el('div', { className: 'line slide' }, UI.el('label', { htmlFor: id, textContent: label }), UI.el('div', {}, i, out));
+  },
+  // a switch with two or more places; the chosen one is filled
+  pick(label, list, value, set) { const box = UI.el('div', { className: 'swt', role: 'group' }), show = () => { for (const b of box.children) b.setAttribute('aria-pressed', b.v === value); }; box.setAttribute('aria-label', label); for (const [v, t] of list) { const b = UI.btn(t, () => { value = v; show(); set(v); }); b.v = v; box.append(b); } show(); const r = UI.row(label, box); if (list.length > 2) r.classList.add('wide'); return r; },
+  // what lies under a sheet cannot be reached with the keyboard
+  still() { const on = !!document.querySelector('.sheet'); for (const e of document.querySelectorAll('header,main,footer')) e.inert = on; document.body.classList.toggle('paged', !!document.querySelector('.sheet.page')); document.body.classList.toggle('calm', !Store.get('move', true)); },
+  icon: k => { const e = UI.el('i', { className: 'ic', innerHTML: `<svg viewBox="0 0 24 24"><use href="#i-${k}"/></svg>` }); e.setAttribute('aria-hidden', 'true'); return e; },
+  // a full-window sheet; Escape and the phone's back button close it
+  sheet(name, title, { foot = [], shut, page, back: up } = {}) {
+    document.querySelector('.' + name)?.remove(); const from = document.activeElement, body = UI.el('div', { className: 'sbody' }), note = UI.el('p', { className: 'vnote' }); note.setAttribute('role', 'status'); const close = () => { removeEventListener('keydown', key, true); box.remove(); if (!Cloud.game && !document.querySelector('.sheet')) document.body.classList.remove('locked'); UI.still(); from?.focus?.({ preventScroll: true }); shut?.(); }, key = e => { if (e.key === 'Escape' && !document.querySelector('.arena') && document.body.lastElementChild === box) { e.stopPropagation(); e.preventDefault(); back.click(); } };
+    const back = UI.btn('Back', () => { if (!up?.()) close(); }, page ? 'pback' : 'act back'), box = UI.el('div', { className: 'voices sheet ' + name }, UI.el('div', { className: 'shead' }, page ? back : UI.el('i', { className: 'dots' }), UI.el('h2', { textContent: title })), note, body, ...(page ? [] : [UI.el('div', { className: 'sfoot' }, back, ...foot)])); box.setAttribute('role', page ? 'region' : 'dialog'); if (!page) box.setAttribute('aria-modal', 'true'); else box.classList.add('page'); box.setAttribute('aria-label', title); addEventListener('keydown', key, true); document.body.classList.add('locked'); document.body.append(box); UI.still(); if (!page) back.focus({ preventScroll: true });
+    return { box, body, close, back, say: t => { note.textContent = t; } };
+  }
+};
+const Me = (() => {
+  const NAMES = ['tdm.name', 'hide.name', 'head.name', 'ludo.name', 'cubes.name'], FACES = 12; let changed = () => {};
+  return {
+    FACES, set onchange(f) { changed = f; }, tell: () => changed(),
+    get name() { return Cloud.me || Store.get('me.name', '') || NAMES.map(k => Store.get(k, '')).find(Boolean) || 'Player'; },
+    set name(n) { const v = Room.clean(n); Store.set('me.name', v); for (const k of NAMES) Store.set(k, v); changed(); },
+    get face() { const f = Store.get('me.face', 1); return f >= 1 && f <= FACES ? f : 1; }, get photo() { const p = Store.get('me.photo', ''); return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(p) ? p : ''; },
+    set face(f) { Store.set('me.face', f); Store.set('me.photo', ''); changed(); Cloud.face(f); },
+    get plays() { return CATALOG.reduce((n, g) => n + (Number(Store.get(g.id + '.plays', 0)) || 0), 0); }, get level() { return Math.floor(Math.sqrt(Me.plays / 2)) + 1; },
+    // the share of the way to the next level
+    get span() { const l = Me.level - 1; return [Me.plays - l * l * 2, (l + 1) ** 2 * 2 - l * l * 2]; },
+    get part() { const l = Me.level - 1, a = l * l * 2, b = (l + 1) ** 2 * 2; return Math.min(1, (Me.plays - a) / (b - a)); },
+    // cut a square from the middle of a photo and keep a small copy on this device only
+    async pick(file) { const u = URL.createObjectURL(file); try { const i = new Image(); i.src = u; await i.decode(); const s = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 192; c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 192, 192); let d = c.toDataURL('image/webp', .82); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', .85); Store.set('me.photo', d); changed(); return true; } catch { return false; } finally { URL.revokeObjectURL(u); } },
+    // the picture as an element: a photo, or one of the drawn faces
+    draw(face, photo = '', cls = '') { const e = UI.el('span', { className: 'face ' + cls }); e.setAttribute('aria-hidden', 'true'); if (photo) e.style.backgroundImage = `url("${photo}")`; else { e.classList.add('drawn'); e.style.setProperty('--n', Math.max(1, Math.min(FACES, face | 0 || 1)) - 1); } return e; }
+  };
+})();

@@ -1,4 +1,4 @@
-// Itkhola: the Dragon raja. Dragon.make runs her (circling, swooping, spitting, sitting on the fountain); createDragonView draws her.
+// Block Island: the Dragon King. Dragon.make runs her (circling, swooping, spitting, sitting on the fountain); createDragonView draws her.
 const Dragon = (() => {
   const MAX = 2400, PHASES = ['circle', 'swoop', 'spit', 'land', 'sit', 'rise', 'dying', 'gone'], SAFE = new Set([Cubes.OBSIDIAN, Cubes.PALE, Cubes.DARK, Cubes.STAR, Cubes.GATE, Cubes.EGG]);
   const rand = (a, b) => a + Math.random() * (b - a);

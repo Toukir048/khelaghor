@@ -1,6 +1,6 @@
 GAMES.push({
   id: 'ludo', name: 'Ludo', tab: 'Ludo and snakes', hint: '',
-  icon: '<rect x="3" y="3" width="34" height="34" rx="6" fill="#fff"/><path d="M3 9a6 6 0 0 1 6-6h7v13H3z" fill="#1c9c4c"/><path d="M24 3h7a6 6 0 0 1 6 6v7H24z" fill="#f6b616"/><path d="M3 24h13v13H9a6 6 0 0 1-6-6z" fill="#dc2f2f"/><path d="M24 24h13v7a6 6 0 0 1-6 6h-7z" fill="#2468dc"/><circle cx="20" cy="20" r="3.500" fill="#23102b"/>',
+  icon: '<rect x="3" y="3" width="34" height="34" rx="6" fill="#fff"/><path d="M3 9a6 6 0 0 1 6-6h7v13H3z" fill="#1c9c4c"/><path d="M24 3h7a6 6 0 0 1 6 6v7H24z" fill="#f6b616"/><path d="M3 24h13v13H9a6 6 0 0 1-6-6z" fill="#dc2f2f"/><path d="M24 24h13v7a6 6 0 0 1-6 6h-7z" fill="#2468dc"/><circle cx="20" cy="20" r="3.500" fill="#11294a"/>',
   summary: () => `Won ${Store.get('ludo.stats', {}).w || 0}`,
   mount(root, api) {
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
@@ -54,7 +54,7 @@ GAMES.push({
       for (const h of heaps.values()) if (h.length > 1) h.forEach((q, n) => { const m = h.length, g = s.kind === 'snake' ? 15 : 9; q.x += (n % 2 ? 1 : -1) * g * (m > 2 || n < 2 ? 1 : 0); q.y += m > 2 ? (n < 2 ? -g * .7 : g * .7) : 0; q.size *= m > 2 ? .68 : .8; });
       list.forEach(q => { if (q.rest === 56 && s.kind !== 'snake') q.size = .5; }); list.sort((a, b) => (a.lift > 20) - (b.lift > 20) || a.y - b.y); const lives = list.filter(q => q.live); spots = lives.map(q => ({ t: q.t, x: q.x, y: q.y - 14 * q.size }));
       const chosen = keyed ? s.opts[sel % s.opts.length] : -1;
-      for (const q of list) { if (q.live) { ctx.save(); ctx.translate(q.x, q.y + 3); ctx.rotate(now / 500); ctx.setLineDash([9, 6]); ctx.lineWidth = q.t === chosen ? 7 : 4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 21 * Math.max(.8, q.size), 0, 7); ctx.stroke(); ctx.lineWidth -= 2; ctx.strokeStyle = '#23102b'; ctx.beginPath(); ctx.arc(0, 0, 21 * Math.max(.8, q.size), 0, 7); ctx.stroke(); ctx.restore(); q.lift += Math.abs(Math.sin(now / 210)) * 7; } LudoView.piece(ctx, q.seat, q.x, q.y, q.size, q.lift); }
+      for (const q of list) { if (q.live) { ctx.save(); ctx.translate(q.x, q.y + 3); ctx.rotate(now / 500); ctx.setLineDash([9, 6]); ctx.lineWidth = q.t === chosen ? 7 : 4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 21 * Math.max(.8, q.size), 0, 7); ctx.stroke(); ctx.lineWidth -= 2; ctx.strokeStyle = '#11294a'; ctx.beginPath(); ctx.arc(0, 0, 21 * Math.max(.8, q.size), 0, 7); ctx.stroke(); ctx.restore(); q.lift += Math.abs(Math.sin(now / 210)) * 7; } LudoView.piece(ctx, q.seat, q.x, q.y, q.size, q.lift); }
       if (ev === null && s.ev?.k === 'move' && hurt >= 0) hurt = -1;
     };
     const TAU4 = Math.PI * 5; let spots = [], hurt = -1, keyed = false;
@@ -103,7 +103,7 @@ GAMES.push({
 
     /* ---- menu and rooms ---- */
     const stats = () => { const t = Store.get('ludo.stats', {}); api.hud([['Won', t.w || 0], ['Played', t.p || 0]]); };
-    let step = ''; const options = () => { if (phase === 'play') return api.options([{ label: online ? 'Leave game' : 'Menu', run() { online ? quit() : (step = '', menu()); } }, { label: 'Voices ' + (Voices.on ? 'on' : 'off'), run() { document.getElementById('voice').click(); options(); } }]); api.options(kind === 'ludo' && (!room || room.host) && phase !== 'over' ? [['4 pieces', false], ['Quick: 2 pieces', true]].map(([t, v]) => ({ label: t, on: quick === v, run() { quick = v; Store.set('ludo.quick', v); options(); } })) : []); };
+    let step = ''; const options = () => { if (phase === 'play') return api.options([{ label: online ? 'Leave game' : 'Menu', run() { online ? quit() : (step = '', menu()); } }, { label: 'Voices ' + (Voices.on ? 'on' : 'off'), run() { document.getElementById('voice').click(); options(); } }]); api.options(kind === 'ludo' && (!room || room.host) && phase !== 'over' ? [['4', false], ['2, quick', true]].map(([t, v]) => ({ in: 'Pieces', label: t, on: quick === v, run() { quick = v; Store.set('ludo.quick', v); options(); } })) : []); };
     const picker = () => { const b = [['ludo', 'Ludo'], ['snake', 'Snakes and ladders']].map(([k, t]) => { const x = btn(t, () => { kind = k; Store.set('ludo.kind', k); room ? lobby() : menu(); }); x.setAttribute('aria-pressed', kind === k); return x; }); return el('div', { className: 'row seg' }, ...b); };
     const rules = () => api.hint(kind === 'ludo' ? 'Roll a 6 to bring a piece out. A 6, a cut or a piece home gives another roll. Stars and two pieces together are safe.' : 'Roll a 1 to start. Every 1 gives another roll. Climb the ladders, avoid the snakes, and land exactly on 100.');
     const menu = (msg = '') => {
@@ -124,7 +124,7 @@ GAMES.push({
     };
     const lobby = () => {
       phase = 'lobby'; s = null; view = 0; paint(); options(); rules(); const ul = el('ul'); for (let n = 0; n < 4; n++) { const p = room.roster[n], li = el('li', { textContent: p ? p.name + (p.id === room.me ? ' (you)' : '') : bots && room.host ? 'Computer' : 'Empty' }); if (!p) li.className = 'empty'; ul.append(li); }
-      const link = location.protocol.startsWith('http') ? location.href.split('#')[0] + '#ludo-' + room.code : room.code, copy = btn('Copy invite', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { copy.textContent = 'Share the code'; } }), kids = [el('div', { className: 'row' }, el('strong', { textContent: room.code, className: 'big' }), copy), el('div', { className: 'seats' }, ul)];
+      const link = location.protocol.startsWith('http') ? location.href.split('#')[0] + '#ludo-' + room.code : room.code, copy = btn('Copy invite', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { copy.textContent = 'Share the code'; } }), kids = [el('div', { className: 'row' }, el('strong', { textContent: room.code, className: 'big' }), copy), ...Mail.row(), el('div', { className: 'seats' }, ul)];
       if (room.host) { const b = btn(bots ? 'Computer fills empty places' : 'Friends only', () => { bots = !bots; lobby(); }), go = btn('Start', deal, 'main'); go.disabled = room.roster.length < 2 && !bots; kids.push(picker(), b, go); if (go.disabled) kids.push(el('span', { textContent: 'You need at least 2 players.' })); } else kids.push(el('p', { textContent: 'Waiting for the host to start.' })); card(...kids, btn('Leave room', () => quit()));
     };
     const deal = () => { const list = room.roster.map(p => ({ id: p.id, name: p.name })); if (bots) for (let n = 1; list.length < 4; n++) list.push({ id: -1, name: 'Bot ' + n, bot: true }); online = true; room.busy = true; no++; const st = Ludo.create(kind, list, quick ? 2 : 4); room.all({ t: 's', no, s: JSON.parse(JSON.stringify(st)) }); begin(st, true); };

@@ -1,4 +1,4 @@
-// People made of blocks for Itkhola: four villagers with hand-painted pixel clothes. Drawn here, not taken from another game.
+// People made of blocks for Block Island: four villagers with hand-painted pixel clothes. Drawn here, not taken from another game.
 const Blockman = (() => {
   const SKIN = ['#a8714a', '#c58a5c', '#b67c52', '#d09a6c'], HAIR = '#1d1512';
   // Each part: width, height, depth in pixels (32 to a metre). The picture of every side is painted once into one small sheet.

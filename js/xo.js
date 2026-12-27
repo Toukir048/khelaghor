@@ -1,5 +1,5 @@
 GAMES.push({
-  id: 'xo', name: 'XO duel', tab: 'XO', hint: '',
+  id: 'xo', name: 'Tic Tac Toe', tab: 'XO', hint: '',
   icon: '<path d="M5 6l12 12M17 6L5 18" stroke="#e2352b" stroke-width="5.5" stroke-linecap="round"/><circle cx="28" cy="28" r="7" fill="none" stroke="#1f9d61" stroke-width="5.5"/>',
   summary: () => `Won ${Store.get('xo.stats', {}).w || 0}`,
   mount(root, api) {
@@ -33,9 +33,9 @@ GAMES.push({
       const s = Store.get(duo ? 'xo.duoStats' : 'xo.stats', {});
       api.hud(duo ? [['X won', s.w || 0], ['Draw', s.d || 0], ['O won', s.l || 0]] : [['Won', s.w || 0], ['Draw', s.d || 0], ['Lost', s.l || 0]]);
       api.hint(duo ? g.over ? 'Round over' : `${g.turn} to play. Pass the phone after each move.` : 'You are X. On Hard the computer never loses.');
-      const modes = [['1 player', false], ['2 players', true]].map(([label, d]) => ({ label, on: duo === d, run() { if (duo === d) return; clearTimeout(timer); duo = d; Store.set('xo.duo', d); resume(); } }));
+      const modes = [['1', false], ['2', true]].map(([label, d]) => ({ in: 'Players', label, on: duo === d, run() { if (duo === d) return; clearTimeout(timer); duo = d; Store.set('xo.duo', d); resume(); } }));
       if (duo) return api.options([...modes, { label: 'New round', run: again }]);
-      api.options([...modes, ...Object.keys(LEVELS).map(l => ({ label: l, on: l === level, run() { level = l; Store.set('xo.level', l); fresh(g.first); } }))]);
+      api.options([...modes, ...Object.keys(LEVELS).map(l => ({ in: 'Computer', label: l, on: l === level, run() { level = l; Store.set('xo.level', l); fresh(g.first); } }))]);
     };
     const fresh = first => {
       clearTimeout(timer); g = { b: Array(9).fill(''), first, turn: first, over: false };

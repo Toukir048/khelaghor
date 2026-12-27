@@ -1,16 +1,23 @@
 {
- "name": "Khelaghor arcade",
+ "name": "Khelaghor",
  "short_name": "Khelaghor",
  "start_url": "./",
  "display": "fullscreen",
  "orientation": "any",
- "background_color": "#ffc233",
- "theme_color": "#e2352b",
+ "background_color": "#f5f7fc",
+ "theme_color": "#5fc6c4",
  "icons": [
   {
    "src": "icon.png",
    "sizes": "512x512",
    "type": "image/png"
   }
- ]
+ ],
+ "id": "./",
+ "description": "Free games to play alone or with friends.",
+ "categories": [
+  "games",
+  "entertainment"
+ ],
+ "lang": "en"
 }

@@ -1,4 +1,4 @@
-// Itkhola: the block world without drawing: making the island, light, block shapes, walking and digging.
+// Block Island: the block world without drawing: making the island, light, block shapes, walking and digging.
 const Cubes = (() => {
   const N = 320, H = 64, SEA = 18, C = 16, AREA = N * N, O = 80, OLD = 160;     // the map is N by N blocks and H high; pieces are C wide. The first island (OLD wide) sits in the middle, O blocks in.
   // Pictures in textures/cubes_c.webp, from the top.

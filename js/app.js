@@ -5,10 +5,13 @@
   let game, play = null, sound = Store.get('sound', true), audio;
 
   const TONES = { tick: [[330, 0]], point: [[520, 0], [780, .06]], win: [[520, 0], [660, .1], [880, .2]], lose: [[300, 0], [190, .14]] };
+  // Everything that sounds goes through one volume control.
+  let master = null; const loud = () => (Store.get('vol', 100) / 100) ** 1.6, context = () => { if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); try { master = audio.createGain(); master.gain.value = loud(); master.connect(audio.destination); Object.defineProperty(audio, 'destination', { get: () => master }); } catch { master = null; } } return audio; };
+  const Sound = { get on() { return sound; }, set on(v) { sound = !!v; Store.set('sound', sound); if (audio && !sound) audio.suspend?.().catch(() => {}); label(); }, level() { if (master) master.gain.value = loud(); } };
   const beep = kind => {
     if (!sound) return;
     try {
-      audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.()?.catch(() => {});
+      context(); audio.resume?.()?.catch(() => {});
       for (const [f, at] of TONES[kind]) {
         const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + at;
         o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.12, t); v.gain.exponentialRampToValueAtTime(.001, t + .13);
@@ -18,7 +21,7 @@
   };
 
   const api = {
-    audio() { if (!sound) return null; try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume?.()?.catch(() => {}); return audio; } catch { return null; } },
+    audio() { if (!sound) return null; try { context(); if (audio.state !== 'running') audio.resume?.()?.catch(() => {}); return audio; } catch { return null; } },
     hint(text) { $('hint').textContent = text; },
     sound: beep,
     played() { if (game) Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); },
@@ -31,14 +34,18 @@
       h.textContent = title; p.textContent = text; b.textContent = label; b.type = 'button'; b.onclick = run;
       o.append(h, p, b); b.focus({ preventScroll: true });
     },
+    // The set-up of a game, laid out like the settings: a name on the left, its choices on the right. Items with the same `in` share a row,
+    // `step` is a list to go through with arrows, and the rest are buttons at the end.
     options(list) {
-      const box = $('options'), at = [...box.children].indexOf(document.activeElement);
-      box.innerHTML = '';
+      const box = $('options'), at = [...box.querySelectorAll('button')].indexOf(document.activeElement), { el, btn, row } = UI, rows = new Map(), acts = []; if (!list.length) { box.replaceChildren(); return; }
+      const one = x => { const b = btn(x.label, x.run); if (x.pic) { const i = new Image(28, 26); i.src = x.pic; i.alt = ''; b.prepend(i); b.classList.add('pic'); } b.disabled = !!x.off; if ('on' in x) b.setAttribute('aria-pressed', x.on); return b; };
       for (const x of list) {
-        const b = document.createElement('button'); b.type = 'button'; b.textContent = x.label; if (x.pic) { const i = new Image(28, 26); i.src = x.pic; i.alt = ''; b.prepend(i); b.classList.add('pic'); } b.disabled = !!x.off;
-        if ('on' in x) b.setAttribute('aria-pressed', x.on); b.onclick = x.run; box.append(b);
+        if (x.step) { const n = x.step.length, go = d => () => x.set((x.at + d + n) % n), a = btn('', go(-1), 'arr prev'), z = btn('', go(1), 'arr'); a.setAttribute('aria-label', `${x.label}, previous`); z.setAttribute('aria-label', `${x.label}, next`); a.disabled = z.disabled = !!x.off; rows.set(x.label, row(x.label, el('div', { className: 'stepper' }, a, el('b', { textContent: x.step[x.at] }), z))); }
+        else if (x.in) { let r = rows.get(x.in); if (!r) { const g = el('div', { className: 'swt', role: 'group' }); g.setAttribute('aria-label', x.in); rows.set(x.in, r = row(x.in, g)); r.g = g; } r.g.append(one(x)); if (r.g.children.length > 2) r.classList.add('wide'); if (r.g.children.length > 3) r.classList.add('four'); }
+        else { const b = one(x); b.classList.add('small'); acts.push(b); }
       }
-      if (at >= 0) box.children[at]?.focus({ preventScroll: true });
+      box.replaceChildren(...(rows.size ? [UI.panel('Game setup', ...rows.values(), ...(acts.length ? [el('div', { className: 'acts' }, ...acts)] : []))] : [el('div', { className: 'acts' }, ...acts)]));
+      if (at >= 0) box.querySelectorAll('button')[at]?.focus({ preventScroll: true });
     },
     pad(dirs, fn) {
       for (const d of dirs) {
@@ -53,23 +60,26 @@
   };
 
   /* ---- the list of games, and one game filling the screen ---- */
-  const nav = $('games'), cab = document.querySelector('.cabinet'), bezel = document.querySelector('.bezel'), touch = Arena.touch, base = document.title;
-  nav.innerHTML = GAMES.map(g => `<button type="button" data-id="${g.id}"><svg viewBox="0 0 40 40" aria-hidden="true">${g.icon}</svg><span>${g.tab}</span><small></small></button>`).join('');
-  const tabs = () => [...nav.children].forEach((b, i) => { b.querySelector('small').textContent = GAMES[i].summary(); });
+  const cab = document.querySelector('.cabinet'), bezel = document.querySelector('.bezel'), touch = Arena.touch, base = document.title, cards = [...document.querySelectorAll('.ban')];
+  const tabs = () => {
+    for (const c of cards) { const e = c.querySelector('small'), t = CATALOG.find(g => g.id === c.dataset.id).score(); e.textContent = t; e.hidden = /^(0 |Best 0|Not )/.test(t); }
+    const l = Store.get('recent', []).map(id => CATALOG.find(g => g.id === id)).filter(Boolean).slice(0, 4), r = $('recent'); r.hidden = !l.length; r.replaceChildren(UI.el('span', { textContent: 'Played last' }), ...l.map(g => { const a = UI.el('a', { href: '#' + g.id }, UI.el('i', { className: 'gi g-' + g.id }, UI.el('img', { src: 'img/' + g.art, alt: '' })), g.name); a.dataset.id = g.id; return a; })); $('chipxp').style.setProperty('--v', Me.part * 100 + '%'); $('chipname').textContent = Me.name; $('chiplevel').textContent = 'Lv.' + Me.level; $('chipface').replaceChildren(Me.draw(Me.face, Me.photo));
+  };
   const idOf = hash => hash.slice(1).split('-')[0];   // #royale-ABCDE is an invite to a room
   const filled = () => !!document.fullscreenElement, fill = () => { if (window.KhelaPhone || filled()) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* the window itself is filled anyway */ } };
   const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); };
-  let from = 0; const open = id => {
-    const next = GAMES.find(g => g.id === id); if (!next) return home();
-    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; Cloud.game = next.id; cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
-    $('name').textContent = game.name; $('hint').textContent = game.hint; play = game.mount($('stage'), api); tabs(); fit();
+  let from = 0; const open = async id => {
+    const next = CATALOG.find(g => g.id === id); if (!next) return home();
+    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; Cloud.game = next.id; document.body.classList.add('ingame'); Store.set('last', id); Store.set('recent', [id, ...Store.get('recent', []).filter(q => q !== id)].slice(0, 6)); page('home'); cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
+    $('name').textContent = game.name; $('hint').textContent = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'Loading ' + game.name })); fit(); let g; try { g = await Loader.game(id); } catch { if (game === next) { $('stage').innerHTML = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'This game did not load. Check your internet.' }), UI.btn('Try again', () => open(id), 'act main')); } return; }
+    if (game !== next || play) return; $('stage').innerHTML = ''; $('hint').textContent = g.hint; play = g.mount($('stage'), api); tabs(); fit();
   };
-  const home = () => { if (!game) return; const was = game.id; clear(); game = null; Cloud.game = null; Cloud.at(null); Cloud.sync(); cab.hidden = true; document.body.classList.remove('locked'); document.title = base; if (filled()) document.exitFullscreen().catch(() => {}); tabs(); scrollTo(0, from); nav.querySelector(`[data-id="${was}"]`)?.focus({ preventScroll: true }); };
+  const home = () => { if (!game) return; const was = game.id; clear(); game = null; Cloud.game = null; Cloud.at(null); Cloud.sync(); cab.hidden = true; document.body.classList.remove('locked', 'ingame'); document.title = base; if (filled()) document.exitFullscreen().catch(() => {}); tabs(); scrollTo(0, from); document.querySelector(`.ban[data-id="${was}"]`)?.focus({ preventScroll: true }); };
   const inMatch = () => document.querySelector('.arena'), esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
   let ours = false;                                       // true once the list is one step back in the browser's history
   const leave = () => { if (ours) history.back(); else { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address is optional */ } home(); } };
-  nav.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; if (touch) fill();
+  document.querySelector('main').addEventListener('click', e => {
+    const b = e.target.closest('a[data-id]'); if (!b || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (touch) fill();
     try { history.pushState(null, '', '#' + b.dataset.id); ours = true; } catch { /* the address is optional */ }
     open(b.dataset.id);
   });
@@ -77,7 +87,7 @@
   // The phone's back button: a running match shows its menu, a game goes back to the list.
   const route = () => {
     if (game && inMatch() && !location.hash.startsWith('#' + game.id + '-')) { try { history.pushState(null, '', '#' + game.id); } catch { /* the address is optional */ } esc(); return; }
-    const id = idOf(location.hash); if (!GAMES.some(g => g.id === id)) { ours = false; home(); } else if (id !== game?.id || location.hash.includes('-')) open(id);
+    const id = idOf(location.hash); if (!CATALOG.some(g => g.id === id)) { ours = false; home(); } else if (id !== game?.id || location.hash.includes('-')) open(id);
   };
   addEventListener('popstate', route);
   window.goBack = () => { if (document.querySelector('.voices')) { esc(); return true; } if (!game) return false; if (inMatch()) esc(); else leave(); return true; };
@@ -106,39 +116,23 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && game && !inMatch() && !document.querySelector('.voices')) leave(); });
   new ResizeObserver(fit).observe($('options')); new ResizeObserver(fit).observe($('hint'));
 
-  const label = () => { $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); $('mute').setAttribute('aria-pressed', sound); };
-  const vb = Voices.button('plain'); vb.id = 'voice'; $('sound').after(vb);
-  $('mute').onclick = $('sound').onclick = () => { sound = !sound; Store.set('sound', sound); label(); beep('tick'); };
-  const gfx = () => { const p = Quality.pick; $('gfx').textContent = 'Graphics: ' + (p === 'auto' ? `Auto (${Quality.NAMES[Quality.level]})` : Quality.NAMES[p]); };
-  $('gfx').onclick = () => { Quality.next(); gfx(); }; gfx();
-  $('voices').onclick = () => { play?.pause?.(); Voices.open(api.audio); };
-  // On the website this bar offers the app. Inside the app it finds and installs the next version.
-  const phone = window.KhelaPhone, inApp = !!phone || /; wv\)/.test(navigator.userAgent), APK = 'https://github.com/Toukir048/khelaghor/raw/main/app/Khelaghor.apk';
-  $('getapp').hidden = false; $('apk').onclick = () => { $('apkhow').hidden = false; };
-  if (inApp) {
-    const have = phone ? +phone.version() : 0, b = $('renew'), note = t => { $('appnote').textContent = t; }; let next = null, busy = false; $('apk').hidden = true; b.hidden = false; $('appname').textContent = 'Khelaghor app' + (phone ? ' ' + phone.name() : ''); note('Games update by themselves. This button updates the app.');
-    const look = async asked => {
-      if (asked) note('Looking for a new version'); try { const r = await fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }), v = await r.json(); if (!(v.code > 0)) throw 0; next = v.code > have ? v : null; b.textContent = next ? 'Update app' : 'Check for update'; b.classList.toggle('new', !!next); if (next) note(`Version ${v.name} is ready, ${v.size}.`); else if (asked) note('You have the newest version.'); } catch { if (asked) note('Could not check. Turn on the internet and try again.'); }
-    };
-    // the app tells how far it is: a number while downloading, then ask, done or fail
-    window.onAppUpdate = (state, n) => { busy = state === 'load'; b.disabled = busy; if (busy) note(`Downloading ${n}%`); else if (state === 'ask') note('Tap Update on the next screen. If the phone asks, allow installing from this app.'); else if (state === 'stop') note('Update stopped. Tap the button to try again.'); else if (state === 'fail') note('The download did not finish. Check the internet and try again.'); };
-    b.onclick = () => { if (busy) return; if (!next) { look(true); return; } if (phone) { busy = true; b.disabled = true; note('Downloading 0%'); phone.update(); } else { note('Chrome will download it. Open the file and tap Update.'); location.href = APK; } }; look(false);
-  }
-  if (Cloud.on) {
-    $('club').hidden = false; $('board').onclick = () => Club.open('board'); $('friends').onclick = () => Club.open('friends'); $('account').onclick = () => Club.open('account');
-    const paint = () => { const { friends, asks } = Cloud.near, n = friends.filter(f => f.on).length; $('account').textContent = Cloud.me || 'Log in'; $('friends').querySelector('span').textContent = n ? `Friends (${n} online)` : 'Friends'; $('asks').hidden = !asks.length; $('asks').textContent = asks.length; Club.refresh?.(); }; Cloud.onchange = paint; paint(); Cloud.sync();
-  }
-  let armed = 0;
-  $('clear').onclick = () => {
-    if (!armed) { $('clear').textContent = 'Tap again to clear'; armed = setTimeout(() => { armed = 0; $('clear').textContent = 'Clear saved data'; }, 3000); return; }
-    clearTimeout(armed); armed = 0; Store.clear(); Voices.clear(); sound = true; label(); gfx(); tabs();
-    $('clear').textContent = 'Cleared'; setTimeout(() => { if (!armed) $('clear').textContent = 'Clear saved data'; }, 1500);
-  };
+  const label = () => { $('mute').setAttribute('aria-pressed', sound); };
+  $('mute').onclick = () => { Sound.on = !sound; beep('tick'); };
+  // Settings can be opened from the list and from a game's own page; a game that is waiting there starts again with the new ones.
+  const settings = tab => { play?.pause?.(); Settings.open(tab, { sound: Sound, audio: api.audio, beep, changed(dirty) { tabs(); if (dirty && game && !inMatch()) open(game.id); } }); };
+  $('gear').onclick = $('gear2').onclick = () => settings(); $('getapp').hidden = Update.inApp; $('apk').onclick = () => { $('apkhow').hidden = false; };
+  // The four pages behind the bar: the games are the page itself, the others lie over it.
+  const docks = [...document.querySelectorAll('.dock button')], link = { settings, voices: () => Voices.open(api.audio), shut: () => dockAt('home') }; function dockAt(k) { for (const b of docks) if (b.dataset.tab === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  function page(k) { const at = document.querySelector('.club'); if (k === 'home') { if (at) Club.close(); else dockAt('home'); return; } if (at) Club.show(k); else { document.activeElement?.blur?.(); Club.open(k, link); } dockAt(k); }
+  for (const b of docks) b.onclick = () => page(b.dataset.tab); $('chip').onclick = () => page('me'); $('s-room').onclick = () => page('room'); $('s-down').onclick = () => settings('files'); $('s-pads').onclick = () => settings('controls'); $('s-mic').onclick = () => link.voices();
+  const paint = () => { const { friends, asks } = Cloud.near, n = friends.filter(f => f.on).length; const w = asks.length + friends.reduce((s, f) => s + (f.new || 0), 0); $('asks').hidden = !w && !n; $('asks').className = w ? 'new' : ''; $('asks').textContent = w || n; document.querySelector('[data-tab=friends]').setAttribute('aria-label', `Friends, ${n} online${w ? `, ${w} new` : ''}`); tabs(); Club.refresh?.(); Mail.look(); }; Mail.beep = () => beep('point'); Cloud.onchange = paint; Me.onchange = tabs; paint(); Cloud.sync();
+  Update.look(false).then(() => { $('dot').hidden = !Update.next; });
+  if (!Update.inApp && location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
   // A saved copy of the page can be some minutes old. If the site has a newer one, load it once.
   const mine = /v=(\d+)/.exec(document.querySelector('script[src*="app.js"]')?.src || '')?.[1];
   if (mine && location.protocol === 'https:') fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
     const next = /app\.js\?v=(\d+)/.exec(t)?.[1]; let tried = ''; try { tried = sessionStorage.getItem('khelaghor-new'); } catch { return; }
     if (!next || +next <= +mine || tried === next || game) return; sessionStorage.setItem('khelaghor-new', next); location.reload();
   }).catch(() => {});
-  label(); tabs(); if (idOf(location.hash)) open(idOf(location.hash));
+  UI.still(); label(); tabs(); if (idOf(location.hash)) open(idOf(location.hash));
 }

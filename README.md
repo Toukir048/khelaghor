@@ -1,24 +1,24 @@
 # Khelaghor (খেলাঘর)
 
-Ten browser games in plain HTML, CSS and JavaScript. No build step.
+Eleven browser games in plain HTML, CSS and JavaScript. No build step.
 
-- Highway rush, a 3D car game with coins and a garage
-- Itkhola, a big 3D island world of blocks to dig, build and fly over, with farm animals, birds, fish and command blocks; a survival mode with ghosts at night; three missions where a monster comes after some time to build; and rooms for up to 4 friends to build together
-- Ogniboloy, a 3D shooter in first or third person with sliding, four maps (container yard, old town, green village, and the full map Sonar Char where 18 players drop in by parachute), a button layout you can arrange, and three modes (team battle, free for all, battle royale): 2 to 4 players online with room codes, bots can fill the rest
-- Lukochuri, a 3D hide and seek for 2 to 6 players online: hiders become things and have two lives, seekers use radar and punch, and a counter leap freezes a seeker. Three maps, bots
-- Head ball, 3D football against the computer, 2 players on one device, or up to 4 players online with a room code
+- Highway Rush, a 3D car game with coins and a garage
+- Block Island, a big 3D island world of blocks to dig, build and fly over, with farm animals, birds, fish and command blocks; a survival mode with ghosts at night; three missions where a monster comes after some time to build; and rooms for up to 4 friends to build together
+- Fire Circle, a 3D shooter in first or third person with sliding, four maps (container yard, old town, green village, and the full map Golden Island where 18 players drop in by parachute), a button layout you can arrange, and three modes (team battle, free for all, battle royale): 2 to 4 players online with room codes, bots can fill the rest
+- Hide and Seek, a 3D hide and seek for 2 to 6 players online: hiders become things and have two lives, seekers use radar and punch, and a counter leap freezes a seeker. Three indoor maps (hospital, school, hotel), bots, and cartoon players made in code
+- Header Soccer, 3D football against the computer, 2 players on one device, or up to 4 players online with a room code
 - Ludo, and snakes and ladders: against the computer, 2 to 4 players on one device, or online with a room code
-- Snake
+- Mango Snake
 - 2048 (with undo)
-- Memory match (12, 16 or 20 cards)
+- Memory Match (12, 16 or 20 cards)
 - XO against the computer (easy, medium, hard) or 2 players on one device
-- Brick breaker
+- Brick Breaker
 
 Best scores, coins, cars, match stats, settings and unfinished 2048, Memory, XO and Ludo boards are saved in `localStorage` under the key `khelaghor:v1`.
 
 ## How online play works
 
-The player who creates a room hosts the match in their own browser. Others connect to that browser with WebRTC. [PeerJS](https://peerjs.com) (MIT, in `js/vendor`) introduces players through its free public server, so there is no backend to run. If the host closes the page, the match ends. `js/room.js` holds the rooms for Head ball and Lukochuri. Some mobile networks block direct connections; try Wi-Fi if joining fails.
+The player who creates a room hosts the match in their own browser. Others connect to that browser with WebRTC. [PeerJS](https://peerjs.com) (MIT, in `js/vendor`) introduces players through its free public server, so there is no backend to run. If the host closes the page, the match ends. `js/room.js` holds the rooms for Header Soccer and Hide and Seek. Some mobile networks block direct connections; try Wi-Fi if joining fails.
 
 The rules are in `js/tdm-sim.js`, the 3D drawing in `js/tdm-view.js` ([three.js](https://threejs.org), MIT, in `js/vendor`) and the room, screen and controls in `js/tdm.js`. The yard and weapons are modelled in code, with photo-based surfaces from `js/surface.js`. `js/arena.js` turns the 3D games to landscape on an upright phone.
 
@@ -42,7 +42,7 @@ Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then
 
 ## Credits
 
-Itkhola's sounds (`audio/itkhola.mp3`) are real recordings, all CC0: drums and tabla from the [Sonic Pi samples](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples), animals, trains, steps and water from freesound.org clips by felix.blume, musicradiocreative, odilonmarcenaro, zwier, nigelcoop, pepv, urupin, keweldog, Heigh-hoo, kyles, stijnjobse, justingregoire, soundmary and Mydo1.
+Block Island's sounds (`audio/itkhola.mp3`) are real recordings, all CC0: drums and tabla from the [Sonic Pi samples](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples), animals, trains, steps and water from freesound.org clips by felix.blume, musicradiocreative, odilonmarcenaro, zwier, nigelcoop, pepv, urupin, keweldog, Heigh-hoo, kyles, stijnjobse, justingregoire, soundmary and Mydo1.
 
 Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) and generated patterns.
 
@@ -58,7 +58,7 @@ Made by Toukir
 
 Graphics: the button at the bottom of the first page goes through Auto, Low, Medium and High. Auto looks at the phone's memory and graphics chip, and steps down when a game stays slow (`Quality` in `js/store.js`).
 
-## Itkhola: gates, diamonds and the dragon
+## Block Island: gates, diamonds and the dragon
 
 Diamond ore lies below Y 12 and needs a copper hammer; three diamonds make the diamond hammer that digs obsidian. Water from the bucket turns lava into obsidian. Light the inside of an upright obsidian frame (at least 4 wide and 5 high, corners may be missing) to open the gate to Agun Jogot, where ember crystals grow. A diamond and an ember crystal make dragon eyes; four of them open the star gate in the old room under the island, whose place is shown in the pause menu. The rules follow the well-known block games; the dragon, places and pictures are made for Khelaghor. In a room, everybody goes through a gate together.
 

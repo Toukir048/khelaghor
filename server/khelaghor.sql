@@ -5,6 +5,7 @@ create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists kg_players (id uuid primary key default gen_random_uuid(), name text not null, key text not null unique, pass text not null, rescue text not null, made timestamptz not null default now(), seen timestamptz not null default now(), game text, room text);
+alter table kg_players add column if not exists face smallint not null default 1;
 create table if not exists kg_tokens (hash text primary key, player uuid not null references kg_players on delete cascade, used timestamptz not null default now());
 create table if not exists kg_tries (key text not null, at timestamptz not null default now());
 create table if not exists kg_friends (a uuid not null references kg_players on delete cascade, b uuid not null references kg_players on delete cascade, primary key (a, b));
@@ -22,6 +23,15 @@ alter table kg_friends enable row level security;
 alter table kg_asks enable row level security;
 alter table kg_scores enable row level security;
 revoke all on kg_players, kg_tokens, kg_tries, kg_friends, kg_asks, kg_scores from public, anon, authenticated;
+
+create table if not exists kg_msgs (id bigint generated always as identity primary key, a uuid not null references kg_players on delete cascade, b uuid not null references kg_players on delete cascade, text text not null default '', game text, room text, at timestamptz not null default now(), seen boolean not null default false);
+create table if not exists kg_reports (id bigint generated always as identity primary key, who uuid references kg_players on delete set null, name text not null, text text not null, place text not null, at timestamptz not null default now());
+create index if not exists kg_msgs_pair on kg_msgs (a, b, id);
+create index if not exists kg_msgs_new on kg_msgs (b, a) where not seen;
+create index if not exists kg_reports_who on kg_reports (who);
+alter table kg_msgs enable row level security;
+alter table kg_reports enable row level security;
+revoke all on kg_msgs, kg_reports from public, anon, authenticated;
 
 -- helpers, not callable from outside
 create or replace function kg_hash(t text) returns text language sql immutable set search_path = public, extensions as $$ select encode(digest(coalesce(t, ''), 'sha256'), 'hex') $$;
@@ -93,7 +103,8 @@ declare me uuid := kg_who(token); s record; top bigint; begin
     end loop;
   end if;
   return jsonb_build_object(
-    'friends', coalesce((select jsonb_agg(jsonb_build_object('name', p.name, 'on', p.seen > now() - interval '110 seconds', 'game', case when p.seen > now() - interval '110 seconds' then p.game end, 'room', case when p.seen > now() - interval '110 seconds' then p.room end) order by p.seen > now() - interval '110 seconds' desc, p.key) from kg_friends f join kg_players p on p.id = f.b where f.a = me), '[]'),
+    'friends', coalesce((select jsonb_agg(jsonb_build_object('name', p.name, 'face', p.face, 'on', p.seen > now() - interval '110 seconds', 'game', case when p.seen > now() - interval '110 seconds' then p.game end, 'room', case when p.seen > now() - interval '110 seconds' then p.room end, 'new', (select count(*) from kg_msgs m where m.a = p.id and m.b = me and not m.seen)) order by p.seen > now() - interval '110 seconds' desc, p.key) from kg_friends f join kg_players p on p.id = f.b where f.a = me), '[]'),
+    'calls', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', p.name, 'face', p.face, 'game', m.game, 'room', m.room) order by m.id) from kg_msgs m join kg_players p on p.id = m.a where m.b = me and not m.seen and m.room is not null and m.at > now() - interval '10 minutes'), '[]'),
     'asks', coalesce((select jsonb_agg(p.name order by k.at) from kg_asks k join kg_players p on p.id = k.a where k.b = me), '[]'),
     'sent', coalesce((select jsonb_agg(p.name order by k.at) from kg_asks k join kg_players p on p.id = k.b where k.a = me), '[]'));
 end $$;
@@ -113,14 +124,40 @@ declare me uuid := kg_who(token); you uuid; begin
 end $$;
 create or replace function kg_unfriend(token text, name text) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare me uuid := kg_who(token); you uuid; begin
-  if me is null then return kg_err('login'); end if; select id into you from kg_players where key = lower(btrim(coalesce(kg_unfriend.name, ''))); delete from kg_friends where (a = me and b = you) or (a = you and b = me); delete from kg_asks where a = me and b = you; return '{}';
+  if me is null then return kg_err('login'); end if; select id into you from kg_players where key = lower(btrim(coalesce(kg_unfriend.name, ''))); delete from kg_friends where (a = me and b = you) or (a = you and b = me); delete from kg_asks where a = me and b = you; delete from kg_msgs m where (m.a = me and m.b = you) or (m.a = you and m.b = me); return '{}';
 end $$;
 create or replace function kg_board(game text, token text default null, friends boolean default false) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare me uuid := kg_who(token); begin
-  return (with all1 as (select s.player, p.name, s.v, rank() over (order by s.v desc) n, s.at from kg_scores s join kg_players p on p.id = s.player where s.game = kg_board.game and (not friends or s.player = me or s.player in (select b from kg_friends where a = me)))
-    select jsonb_build_object('top', coalesce((select jsonb_agg(jsonb_build_object('n', t.n, 'name', t.name, 'v', t.v, 'me', t.player = me) order by t.n, t.at) from (select * from all1 order by n, at limit 50) t), '[]'), 'mine', (select jsonb_build_object('n', n, 'v', v) from all1 where player = me)));
+  return (with all1 as (select s.player, p.name, p.face, s.v, rank() over (order by s.v desc) n, s.at from kg_scores s join kg_players p on p.id = s.player where s.game = kg_board.game and (not friends or s.player = me or s.player in (select b from kg_friends where a = me)))
+    select jsonb_build_object('top', coalesce((select jsonb_agg(jsonb_build_object('n', t.n, 'name', t.name, 'face', t.face, 'v', t.v, 'me', t.player = me) order by t.n, t.at) from (select * from all1 order by n, at limit 50) t), '[]'), 'mine', (select jsonb_build_object('n', n, 'v', v) from all1 where player = me)));
+end $$;
+-- a message or a room invitation, between friends only; kept for 30 days
+create or replace function kg_say(token text, name text, text text default '', game text default null, room text default null) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := kg_who(token); you uuid; t text := left(btrim(regexp_replace(coalesce(kg_say.text, ''), '[[:cntrl:]]', ' ', 'g')), 300); r text := case when kg_say.room ~ '^[A-Z0-9]{5}$' then kg_say.room end; g text := case when kg_say.game in ('tdm', 'cubes', 'hide', 'headball', 'ludo') then kg_say.game end; begin
+  if me is null then return kg_err('login'); end if; select p.id into you from kg_players p where p.key = lower(btrim(coalesce(kg_say.name, '')));
+  if you is null or not exists (select 1 from kg_friends f where f.a = me and f.b = you) then return kg_err('You are not friends.'); end if;
+  if r is null or g is null then r := null; g := null; end if; if t = '' and r is null then return kg_err('Write something first.'); end if;
+  if kg_much('say ' || me, 30, interval '1 minute') then return kg_err('That is fast. Wait a moment.'); end if;
+  delete from kg_msgs m where m.at < now() - interval '30 days'; insert into kg_msgs (a, b, text, game, room) values (me, you, t, g, r); return '{}';
+end $$;
+create or replace function kg_chat(token text, name text) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := kg_who(token); you uuid; begin
+  if me is null then return kg_err('login'); end if; select p.id into you from kg_players p where p.key = lower(btrim(coalesce(kg_chat.name, '')));
+  if you is null or not exists (select 1 from kg_friends f where f.a = me and f.b = you) then return kg_err('You are not friends.'); end if;
+  update kg_msgs m set seen = true where m.a = you and m.b = me and not m.seen;
+  return jsonb_build_object('list', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'me', q.a = me, 's', q.text, 'game', q.game, 'room', q.room, 'ago', floor(extract(epoch from now() - q.at))) order by q.id) from (select * from kg_msgs m where (m.a = me and m.b = you) or (m.a = you and m.b = me) order by m.id desc limit 60) q), '[]'));
+end $$;
+create or replace function kg_report(token text, name text, text text, place text) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := kg_who(token); begin
+  if kg_much('report ' || kg_ip(), 20, interval '1 hour') then return kg_err('That is a lot of reports. Try again later.'); end if;
+  insert into kg_reports (who, name, text, place) values (me, left(coalesce(kg_report.name, ''), 12), left(coalesce(kg_report.text, ''), 300), left(coalesce(kg_report.place, ''), 20)); return '{}';
+end $$;
+-- one of the drawn pictures, 1 to 12
+create or replace function kg_face(token text, face int) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := kg_who(token); begin
+  if me is null then return kg_err('login'); end if; if kg_face.face is null or kg_face.face not between 1 and 12 then return kg_err('No such picture.'); end if; update kg_players p set face = kg_face.face where p.id = me; return '{}';
 end $$;
 
 revoke all on function kg_hash(text), kg_err(text), kg_who(text), kg_ip(), kg_much(text, int, interval), kg_enter(uuid) from public, anon, authenticated;
-revoke all on function kg_join(text, text), kg_login(text, text), kg_reset(text, text, text), kg_logout(text), kg_remove(text, text), kg_sync(text, jsonb, text, text), kg_ask(text, text), kg_answer(text, text, boolean), kg_unfriend(text, text), kg_board(text, text, boolean) from public;
-grant execute on function kg_join(text, text), kg_login(text, text), kg_reset(text, text, text), kg_logout(text), kg_remove(text, text), kg_sync(text, jsonb, text, text), kg_ask(text, text), kg_answer(text, text, boolean), kg_unfriend(text, text), kg_board(text, text, boolean) to anon, authenticated;
+revoke all on function kg_join(text, text), kg_login(text, text), kg_reset(text, text, text), kg_logout(text), kg_remove(text, text), kg_sync(text, jsonb, text, text), kg_ask(text, text), kg_answer(text, text, boolean), kg_unfriend(text, text), kg_board(text, text, boolean), kg_face(text, int), kg_say(text, text, text, text, text), kg_chat(text, text), kg_report(text, text, text, text) from public;
+grant execute on function kg_join(text, text), kg_login(text, text), kg_reset(text, text, text), kg_logout(text), kg_remove(text, text), kg_sync(text, jsonb, text, text), kg_ask(text, text), kg_answer(text, text, boolean), kg_unfriend(text, text), kg_board(text, text, boolean), kg_face(text, int), kg_say(text, text, text, text, text), kg_chat(text, text), kg_report(text, text, text, text) to anon, authenticated;

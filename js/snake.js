@@ -1,5 +1,5 @@
 GAMES.push({
-  id: 'snake', name: 'Snake', tab: 'Snake', hint: 'Arrow keys, swipe or the buttons. Space pauses.',
+  id: 'snake', name: 'Mango Snake', tab: 'Snake', hint: 'Arrow keys, swipe or the buttons. Space pauses.',
   icon: '<path d="M6 32h20a6 6 0 0 0 0-12H16a6 6 0 0 1 0-12h12" fill="none" stroke="#1f9d61" stroke-width="7" stroke-linecap="round"/><circle cx="30" cy="8" r="6" fill="#1f9d61"/><circle cx="32" cy="7" r="2" fill="#fff"/>',
   summary: () => `Best ${Store.get('snake.best', 0)}`,
   mount(root, api) {
@@ -49,7 +49,7 @@ GAMES.push({
       queue.push(d);
     };
     const draw = () => {
-      for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { c.fillStyle = (x + y) % 2 ? '#2b1534' : '#33193e'; c.fillRect(x * S, y * S, S, S); }
+      for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { c.fillStyle = (x + y) % 2 ? '#2b1534' : '#1f3160'; c.fillRect(x * S, y * S, S, S); }
       const at = p => [p[0] * S + S / 2, p[1] * S + S / 2];
       if (food) {
         const [x, y] = at(food);
@@ -67,10 +67,10 @@ GAMES.push({
       for (const s of [-1, 1]) {
         const ex = x + dx * 4 - dy * 5 * s, ey = y + dy * 4 + dx * 5 * s;
         c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, 4, 0, 7); c.fill();
-        c.fillStyle = '#23102b'; c.beginPath(); c.arc(ex + dx * 1.5, ey + dy * 1.5, 2, 0, 7); c.fill();
+        c.fillStyle = '#11294a'; c.beginPath(); c.arc(ex + dx * 1.5, ey + dy * 1.5, 2, 0, 7); c.fill();
       }
     };
-    const options = () => api.options(Object.keys(SPEEDS).map(s => ({
+    const options = () => api.options(Object.keys(SPEEDS).map(s => ({ in: 'Speed',
       label: s, on: s === speed, run() { speed = s; Store.set('snake.speed', s); options(); if (state === 'play') run(); }
     })));
 
