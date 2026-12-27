@@ -61,10 +61,10 @@
   const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); };
   let from = 0; const open = id => {
     const next = GAMES.find(g => g.id === id); if (!next) return home();
-    if (!game) from = scrollY; clear(); game = next; cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
+    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; Cloud.game = next.id; cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
     $('name').textContent = game.name; $('hint').textContent = game.hint; play = game.mount($('stage'), api); tabs(); fit();
   };
-  const home = () => { if (!game) return; const was = game.id; clear(); game = null; cab.hidden = true; document.body.classList.remove('locked'); document.title = base; if (filled()) document.exitFullscreen().catch(() => {}); tabs(); scrollTo(0, from); nav.querySelector(`[data-id="${was}"]`)?.focus({ preventScroll: true }); };
+  const home = () => { if (!game) return; const was = game.id; clear(); game = null; Cloud.game = null; Cloud.at(null); Cloud.sync(); cab.hidden = true; document.body.classList.remove('locked'); document.title = base; if (filled()) document.exitFullscreen().catch(() => {}); tabs(); scrollTo(0, from); nav.querySelector(`[data-id="${was}"]`)?.focus({ preventScroll: true }); };
   const inMatch = () => document.querySelector('.arena'), esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
   let ours = false;                                       // true once the list is one step back in the browser's history
   const leave = () => { if (ours) history.back(); else { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address is optional */ } home(); } };
@@ -123,6 +123,10 @@
     // the app tells how far it is: a number while downloading, then ask, done or fail
     window.onAppUpdate = (state, n) => { busy = state === 'load'; b.disabled = busy; if (busy) note(`Downloading ${n}%`); else if (state === 'ask') note('Tap Update on the next screen. If the phone asks, allow installing from this app.'); else if (state === 'stop') note('Update stopped. Tap the button to try again.'); else if (state === 'fail') note('The download did not finish. Check the internet and try again.'); };
     b.onclick = () => { if (busy) return; if (!next) { look(true); return; } if (phone) { busy = true; b.disabled = true; note('Downloading 0%'); phone.update(); } else { note('Chrome will download it. Open the file and tap Update.'); location.href = APK; } }; look(false);
+  }
+  if (Cloud.on) {
+    $('club').hidden = false; $('board').onclick = () => Club.open('board'); $('friends').onclick = () => Club.open('friends'); $('account').onclick = () => Club.open('account');
+    const paint = () => { const { friends, asks } = Cloud.near, n = friends.filter(f => f.on).length; $('account').textContent = Cloud.me || 'Log in'; $('friends').querySelector('span').textContent = n ? `Friends (${n} online)` : 'Friends'; $('asks').hidden = !asks.length; $('asks').textContent = asks.length; Club.refresh?.(); }; Cloud.onchange = paint; paint(); Cloud.sync();
   }
   let armed = 0;
   $('clear').onclick = () => {

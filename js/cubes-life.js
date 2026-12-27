@@ -69,7 +69,7 @@ const Herd = (() => {
       me.air(p, dt, rules.day); for (const m of me.monsters) hunt(m, p, dt, rules); me.monsters = me.monsters.filter(m => m.dead < 1.6); for (const s of me.shots) fly(s, p, dt, rules); me.shots = me.shots.filter(s => s.t > 0);
     };
     me.air = (p, dt, day) => {                               // birds and fish are the same whoever runs the animals
-      for (const w of wings) { if (!w.set) { w.set = true; w.x = p.x; w.z = p.z; w.y = p.y + w.h; } w.w += dt * .11; w.a += w.way * dt * 6.2 / w.r; const k = Math.min(1, dt * .12); w.x += (p.x + Math.cos(w.w) * 14 - w.x) * k; w.z += (p.z + Math.sin(w.w * .8) * 14 - w.z) * k; w.y += (Math.max(p.y, world.top[Math.max(0, Math.min(N * N - 1, Math.floor(w.x) + Math.floor(w.z) * N))] || SEA) + w.h - w.y) * k; }
+      if (world.place !== 'home') return; for (const w of wings) { if (!w.set) { w.set = true; w.x = p.x; w.z = p.z; w.y = p.y + w.h; } w.w += dt * .11; w.a += w.way * dt * 6.2 / w.r; const k = Math.min(1, dt * .12); w.x += (p.x + Math.cos(w.w) * 14 - w.x) * k; w.z += (p.z + Math.sin(w.w * .8) * 14 - w.z) * k; w.y += (Math.max(p.y, world.top[Math.max(0, Math.min(N * N - 1, Math.floor(w.x) + Math.floor(w.z) * N))] || SEA) + w.h - w.y) * k; }
       for (const b of me.birds) bird(b, p, dt, day); for (const f of me.fish) swim(f, p, dt);
     };
     // What a line of sight meets first: spheres round every living thing.

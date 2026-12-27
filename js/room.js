@@ -14,7 +14,7 @@ const Room = {
     const r = { host: !code, code: code || '', me: 0, roster: [], busy: false, ready: false }, LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let peer = null, links = [], up = null, closed = false, heard = performance.now(), seen = {}, seq = 0, limit = 0;
     const send = (l, m) => { if (l?.open) try { l.send(m); } catch { /* closing */ } }, fail = t => { if (closed) return; r.close(); on.fail(t); };
     r.send = m => send(up, m); r.all = m => { m.q = ++seq; for (const l of links) send(l, m); };
-    r.close = () => { closed = true; clearTimeout(limit); stop(); links = []; up = null; peer?.destroy(); peer = null; };
+    r.close = () => { if (!closed && r.ready) Cloud.at(null); closed = true; clearTimeout(limit); stop(); links = []; up = null; peer?.destroy(); peer = null; };
     r.tell = () => { r.all({ t: 'roster', r: r.roster }); on.roster(); };
     r.team = team => { if (r.host) { const p = r.roster.find(q => q.id === 0); if (p) p.team = team; r.tell(); } else r.send({ t: 'team', team }); };
     const stop = Room.clock(() => { const t = performance.now(); if (r.host) { for (const l of [...links]) if (t - l.heard > 10000) drop(l); if (r.ready) r.all({ t: 'beat' }); } else if (r.ready) { r.send({ t: 'beat' }); if (t - heard > 10000) fail('Connection to the room was lost.'); } }, 1000);
@@ -33,12 +33,12 @@ const Room = {
       clearTimeout(limit); limit = setTimeout(() => { if (!r.ready) fail(r.host ? 'The room server did not answer. Try again.' : 'Could not reach that room. Try another network, such as Wi-Fi.'); }, r.host ? 15000 : 20000);
       p.on('disconnected', () => { if (!old() && !p.destroyed && r.host) setTimeout(() => { if (!old() && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
       p.on('error', e => { if (old() || r.ready) return; if (e.type === 'unavailable-id' && tries < 4) { p.destroy(); start(tries + 1); } else fail(e.type === 'peer-unavailable' ? 'No room with that code.' : 'Could not connect. Check your internet and try again.'); });
-      if (r.host) { p.on('open', () => { if (old() || r.ready) return; r.ready = true; r.code = mine; r.roster = [{ id: 0, team: 0, ...card }]; on.ready(); }); p.on('connection', l => { if (!old()) welcome(l); }); return; }
+      if (r.host) { p.on('open', () => { if (old() || r.ready) return; r.ready = true; r.code = mine; r.roster = [{ id: 0, team: 0, ...card }]; Cloud.at(mine); on.ready(); }); p.on('connection', l => { if (!old()) welcome(l); }); return; }
       p.on('open', () => {
         if (old() || up) return; const l = up = p.connect(prefix + r.code, { serialization: 'json' }); l.on('open', () => l.send({ t: 'hi', ...card }));
         l.on('data', m => {
           if (old() || !m || typeof m !== 'object') return; heard = performance.now();
-          if (m.t === 'no') return fail(m.why === 'full' ? 'This room is full.' : 'The match has already started.'); if (m.t === 'ok') { r.me = Room.num(m.id); r.ready = true; on.ready(); return; }
+          if (m.t === 'no') return fail(m.why === 'full' ? 'This room is full.' : 'The match has already started.'); if (m.t === 'ok') { r.me = Room.num(m.id); r.ready = true; Cloud.at(r.code); on.ready(); return; }
           if (!(m.q > (seen[m.t] ?? -1))) return; seen[m.t] = m.q;   // messages can arrive out of order, so keep the newest of each kind
           if (m.t === 'roster' && Array.isArray(m.r)) { r.roster = m.r.slice(0, max).map(q => ({ id: Room.num(q?.id), name: Room.clean(q?.name), who: Room.num(q?.who, 0, 3) | 0, team: q?.team ? 1 : 0 })); on.roster(); } else if (m.t !== 'beat') on.data(m, 0);
         });

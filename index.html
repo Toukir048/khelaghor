@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <header>
@@ -21,11 +21,12 @@
 </header>
 <section id="getapp" class="getapp" aria-label="Android app" hidden>
   <img src="icon.png" alt="" width="56" height="56">
-  <p><b id="appname">Khelaghor for Android</b><span id="appnote" role="status">17 MB, free. Plays without internet too.</span></p>
+  <p><b id="appname">Khelaghor for Android</b><span id="appnote" role="status">18 MB, free. Plays without internet too.</span></p>
   <a id="apk" href="app/Khelaghor.apk" download="Khelaghor.apk"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v11m-5-5l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download app</span></a>
   <button id="renew" type="button" hidden>Check for update</button>
   <ol id="apkhow" hidden><li>Open <b>Khelaghor.apk</b> from your Downloads.</li><li>If the phone asks, choose <b>Settings</b> and turn on <b>Allow from this source</b>.</li><li>Tap <b>Install</b>, then <b>Open</b>.</li></ol>
 </section>
+<div id="club" class="clubbar" hidden><button id="board" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V11h6v10zM9 21V4h6v17zM15 21v-7h6v7z" fill="currentColor"/></svg>Leaderboard</button><button id="friends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4" fill="currentColor"/><path d="M1 21c0-5 3-8 8-8s8 3 8 8z" fill="currentColor"/><circle cx="17.500" cy="9" r="3" fill="currentColor"/><path d="M17.500 13.500c3.500 0 5.500 2.500 5.500 6.500h-4.500c0-2.500-.8-4.600-2.300-6.200z" fill="currentColor"/></svg><span>Friends</span><i id="asks" hidden></i></button><button id="account" type="button">Log in</button></div>
 <main>
   <nav id="games" aria-label="Games"></nav>
 </main>
@@ -47,38 +48,41 @@
   <button id="clear" class="plain" type="button">Clear saved data</button>
   <p>Made by Toukir</p>
 </footer>
-<script src="js/store.js?v=20"></script>
-<script src="js/car.js?v=20"></script>
-<script src="js/surface.js?v=20"></script>
-<script src="js/voices.js?v=20"></script>
-<script src="js/people.js?v=20"></script>
-<script src="js/room.js?v=20"></script>
-<script src="js/arena.js?v=20"></script>
-<script src="js/gyro.js?v=20"></script>
-<script src="js/icons.js?v=20"></script>
-<script src="js/tdm-sim.js?v=20"></script>
-<script src="js/land.js?v=20"></script>
-<script src="js/guns.js?v=20"></script>
-<script src="js/tdm-view.js?v=20"></script>
-<script src="js/tdm.js?v=20"></script>
-<script src="js/hide-maps.js?v=20"></script>
-<script src="js/hide-sim.js?v=20"></script>
-<script src="js/hide.js?v=20"></script>
-<script src="js/headball.js?v=20"></script>
-<script src="js/ludo-rules.js?v=20"></script>
-<script src="js/ludo-view.js?v=20"></script>
-<script src="js/ludo.js?v=20"></script>
-<script src="js/cubes-world.js?v=20"></script>
-<script src="js/cubes-life.js?v=20"></script>
-<script src="js/cubes-orders.js?v=20"></script>
-<script src="js/blockman.js?v=20"></script>
-<script src="js/cubes-view.js?v=20"></script>
-<script src="js/cubes.js?v=20"></script>
-<script src="js/snake.js?v=20"></script>
-<script src="js/2048.js?v=20"></script>
-<script src="js/memory.js?v=20"></script>
-<script src="js/xo.js?v=20"></script>
-<script src="js/bricks.js?v=20"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/store.js?v=21"></script>
+<script src="js/car.js?v=21"></script>
+<script src="js/surface.js?v=21"></script>
+<script src="js/voices.js?v=21"></script>
+<script src="js/people.js?v=21"></script>
+<script src="js/room.js?v=21"></script>
+<script src="js/arena.js?v=21"></script>
+<script src="js/gyro.js?v=21"></script>
+<script src="js/icons.js?v=21"></script>
+<script src="js/tdm-sim.js?v=21"></script>
+<script src="js/land.js?v=21"></script>
+<script src="js/guns.js?v=21"></script>
+<script src="js/tdm-view.js?v=21"></script>
+<script src="js/tdm.js?v=21"></script>
+<script src="js/hide-maps.js?v=21"></script>
+<script src="js/hide-sim.js?v=21"></script>
+<script src="js/hide.js?v=21"></script>
+<script src="js/headball.js?v=21"></script>
+<script src="js/ludo-rules.js?v=21"></script>
+<script src="js/ludo-view.js?v=21"></script>
+<script src="js/ludo.js?v=21"></script>
+<script src="js/cubes-world.js?v=21"></script>
+<script src="js/cubes-life.js?v=21"></script>
+<script src="js/cubes-dragon.js?v=21"></script>
+<script src="js/cubes-orders.js?v=21"></script>
+<script src="js/blockman.js?v=21"></script>
+<script src="js/cubes-view.js?v=21"></script>
+<script src="js/cubes.js?v=21"></script>
+<script src="js/snake.js?v=21"></script>
+<script src="js/2048.js?v=21"></script>
+<script src="js/memory.js?v=21"></script>
+<script src="js/xo.js?v=21"></script>
+<script src="js/bricks.js?v=21"></script>
+<script src="js/cloud-config.js?v=21"></script>
+<script src="js/cloud.js?v=21"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>

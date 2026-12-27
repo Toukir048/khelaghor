@@ -1,7 +1,7 @@
 // Itkhola: what a command block understands. run(text, at, api) does it and returns a line to show.
 const Orders = (() => {
   const { B, N, H, WATER, SEA } = Cubes, TIMES = { morning: .06, day: .12, noon: .22, evening: .47, night: .72, midnight: .75, shokal: .06, dupur: .22, bikal: .4, shondha: .47, raat: .72, rat: .72 };
-  const BLOCKS = new Map(); B.forEach((b, i) => { if (b) BLOCKS.set(b.name.toLowerCase().replace(/ /g, '_'), i); }); for (const [a, k] of [['air', 0], ['stone_wall', 5], ['wood', 7], ['brick', 9], ['wall', 5], ['dirt', 2], ['mati', 2], ['balu', 3], ['it', 9], ['pani', WATER], ['kach', 17], ['alo', 18], ['light', 18]]) BLOCKS.set(a, k);
+  const BLOCKS = new Map(); B.forEach((b, i) => { if (b && !b.own) BLOCKS.set(b.name.toLowerCase().replace(/ /g, '_'), i); }); for (const [a, k] of [['air', 0], ['stone_wall', 5], ['wood', 7], ['brick', 9], ['wall', 5], ['dirt', 2], ['mati', 2], ['balu', 3], ['it', 9], ['pani', WATER], ['kach', 17], ['alo', 18], ['light', 18]]) BLOCKS.set(a, k);
   const EXAMPLES = ['/summon cow 3', '/summon duck 4', '/time night', '/time noon', '/build house', '/build tower', '/build pyramid', '/build bridge', '/build tree', '/speed 3', '/jump 3', '/tp ~ ~20 ~', '/tp home', '/fill ~-3 ~0 ~2 ~3 ~3 ~2 bricks', '/setblock ~ ~3 ~ lamp', '/fly', '/say Welcome', '/kill animals'];
   const block = s => { const k = BLOCKS.get(String(s || '').toLowerCase()); return k === undefined ? null : k; };
   const place = (words, at) => { const v = words.slice(0, 3).map((w, i) => { const m = /^(~?)(-?\d*\.?\d*)$/.exec(w || ''); if (!m || !m[1] && m[2] === '') return NaN; return (m[1] ? at[i] : 0) + (Number(m[2]) || 0); }); return v.length === 3 && v.every(Number.isFinite) ? v : null; };

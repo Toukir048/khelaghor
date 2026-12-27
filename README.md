@@ -57,3 +57,11 @@ Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) 
 Made by Toukir
 
 Graphics: the button at the bottom of the first page goes through Auto, Low, Medium and High. Auto looks at the phone's memory and graphics chip, and steps down when a game stays slow (`Quality` in `js/store.js`).
+
+## Itkhola: gates, diamonds and the dragon
+
+Diamond ore lies below Y 12 and needs a copper hammer; three diamonds make the diamond hammer that digs obsidian. Water from the bucket turns lava into obsidian. Light the inside of an upright obsidian frame (at least 4 wide and 5 high, corners may be missing) to open the gate to Agun Jogot, where ember crystals grow. A diamond and an ember crystal make dragon eyes; four of them open the star gate in the old room under the island, whose place is shown in the pause menu. The rules follow the well-known block games; the dragon, places and pictures are made for Khelaghor. In a room, everybody goes through a gate together.
+
+## Accounts, friends and leaderboards
+
+Run `server/khelaghor.sql` in a Supabase project and put its address and public key in `js/cloud-config.js`. Until then the site hides these buttons. Tables are closed; the site only calls the `kg_` functions. Passwords are stored as bcrypt hashes. Scores are sent by the player's own device, so a determined cheater can fake them.
