@@ -15,7 +15,7 @@ GAMES.push({
       const box = el('div', { className: 'corner c' + n }, die, el('div', {}, who, rank)); return { box, die, cube, who, rank, x: 0, y: 0 };
     };
     const corners = [0, 1, 2, 3].map(corner); wide.append(el('div', { className: 'lrow' }, corners[1].box, corners[2].box), mid, el('div', { className: 'lrow' }, corners[0].box, corners[3].box)); root.append(wide);
-    const [cv, ctx] = makeCanvas(mid, W, W, 'Ludo board'), K = cv.width / W; mid.append(panel);
+    const [cv, ctx] = makeCanvas(mid, W, W, 'Ludo board'), K = cv.width / W; wide.append(panel);
     const spotOf = seat => corners[((seat - view) % 4 + 4) % 4];
     const turnDie = (c, v, roll) => { const [x, y] = FACE[v]; if (roll) { c.x += 720; c.y += 720; } const X = c.x + x, Y = c.y + y; c.cube.style.transition = roll ? 'transform .7s cubic-bezier(.2,.7,.3,1)' : 'none'; c.cube.style.transform = `rotateX(${X}deg) rotateY(${Y}deg)`; };
 
@@ -109,7 +109,7 @@ GAMES.push({
     const menu = (msg = '') => {
       clearTimeout(timer); hush(); phase = 'menu'; online = false; s = null; view = 0; paint(); stats(); options(); rules(); if (step === 'net') return net(msg); const old = Store.get('ludo.game', null), good = old && Array.isArray(old.p) && old.p.length > 1 && old.p.every(p => Array.isArray(p.pos)) && ['roll', 'move', 'busy'].includes(old.ph);
       if (step) { const c = step === 'bot'; return card(el('strong', { textContent: c ? 'Play the computer' : 'On this phone' }), el('span', { textContent: 'How many players?' }), el('div', { className: 'row' }, ...[2, 3, 4].map(n => btn(String(n), () => local(n, c), 'num'))), btn('Back', () => { step = ''; menu(); })); }
-      card(picker(), ...(msg ? [el('p', { className: 'note', textContent: msg })] : []), ...(good ? [btn('Continue ' + (old.kind === 'snake' ? 'snakes' : 'Ludo'), () => { kind = old.kind === 'snake' ? 'snake' : 'ludo'; old.ev = null; begin(old, false); }, 'main')] : []), btn('Play the computer', () => { step = 'bot'; menu(); }, 'main'), btn('Friends on this phone', () => { step = 'duo'; menu(); }, 'main'), btn('Play online with friends', () => { step = 'net'; menu(); }));
+      card(el('img', { src: 'img/c-ludo.svg', alt: '', className: 'lart' }), picker(), ...(msg ? [el('p', { className: 'note', textContent: msg })] : []), ...(good ? [btn('Continue ' + (old.kind === 'snake' ? 'snakes' : 'Ludo'), () => { kind = old.kind === 'snake' ? 'snake' : 'ludo'; old.ev = null; begin(old, false); }, 'main')] : []), btn('Play the computer', () => { step = 'bot'; menu(); }, 'main'), btn('Friends on this phone', () => { step = 'duo'; menu(); }, 'main'), btn('Play online with friends', () => { step = 'net'; menu(); }));
     };
     const net = msg => {
       const my = el('input', { id: 'ludo-name', maxLength: 12, value: name, placeholder: 'Your name', autocomplete: 'off' }), code = el('input', { id: 'ludo-code', maxLength: 5, placeholder: 'Room code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: invited, className: 'code' }), note = el('p', { className: 'note', textContent: msg }); note.setAttribute('role', 'status');

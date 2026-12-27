@@ -3,7 +3,7 @@ GAMES.push({
   icon: '<rect x="3" y="4" width="16" height="7" rx="2" fill="#e2352b"/><rect x="21" y="4" width="16" height="7" rx="2" fill="#ff9d1c"/><rect x="3" y="13" width="16" height="7" rx="2" fill="#1f9d61"/><circle cx="27" cy="22" r="4" fill="#2c7be0"/><rect x="11" y="31" width="20" height="6" rx="3" fill="#8b4bd0"/>',
   summary: () => `Best ${Store.get('bricks.best', 0)}`,
   mount(root, api) {
-    const W = 400, H = 440, R = 7, COLS = 8, BW = 44, BH = 18, GAP = 4, PW = 78, PY = H - 30;
+    const W = 400, H = api.tall(420, 640), R = 7, COLS = 8, BW = 44, BH = 18, GAP = 4, PW = 78, PY = H - 30;
     const COL = ['#ff5a4f', '#ff9d1c', '#ffc233', '#35b56d', '#4a9df5', '#b07cf0'];
     const [cv, c] = makeCanvas(root, W, H, 'Brick Breaker board');
     let bricks, ball, px, lives, level, score, state = 'ready', raf = 0, last = 0, held = {};
@@ -58,7 +58,7 @@ GAMES.push({
     };
     const bar = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
     const draw = () => {
-      c.fillStyle = '#11294a'; c.fillRect(0, 0, W, H); c.fillStyle = '#2f1839'; c.beginPath(); c.arc(W / 2, H + 60, 300, 0, 7); c.fill();
+      const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0d1238'); sky.addColorStop(1, '#2b1650'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
       for (const b of bricks) {
         bar(b.x, b.y, BW, BH, 5, COL[b.c]); bar(b.x + 4, b.y + 3, BW - 8, 4, 2, '#ffffff66');
         if (b.hp > 1) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.roundRect(b.x + 1.5, b.y + 1.5, BW - 3, BH - 3, 4); c.stroke(); }

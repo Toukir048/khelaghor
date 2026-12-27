@@ -3,7 +3,7 @@ GAMES.push({
   icon: '<path d="M10 17l3-8q1-2 3-2h8q2 0 3 2l3 8z" fill="#5b8bb8"/><rect x="5" y="16" width="30" height="13" rx="4" fill="#e2352b"/><rect x="7" y="27" width="7" height="7" rx="2" fill="#6b5a78"/><rect x="26" y="27" width="7" height="7" rx="2" fill="#6b5a78"/><circle cx="11" cy="22" r="2.5" fill="#ffc233"/><circle cx="29" cy="22" r="2.5" fill="#ffc233"/>',
   summary: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km`,
   mount(root, api) {
-    const W = 400, H = 440, SEG = 200, SEE = 110, ROAD = 1500, CAM = 1000, DEPTH = .9, PZ = CAM * DEPTH;
+    const W = 400, H = api.tall(400, 620), SEG = 200, SEE = 110, ROAD = 1500, CAM = 1000, DEPTH = .9, PZ = CAM * DEPTH;
     const CARS = [
       { name: 'Red', col: '#e2352b', dark: '#a91d1d', cost: 0, top: 9000, grip: 1.5 },
       { name: 'Blue', col: '#2c7be0', dark: '#1c5cb0', cost: 60, top: 10000, grip: 1.7 },

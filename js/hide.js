@@ -16,7 +16,7 @@ GAMES.push({
     const show = (pick, ...kids) => { panel.hidden = false; panel.classList.toggle('pick', pick); panel.classList.remove('see'); panel.replaceChildren(...kids); };
     const menu = (msg = '') => {
       phase = 'menu'; stats(); maps(); if (step === 1) return net(msg);
-      show(true, el('strong', { textContent: 'Hide and Seek' }), el('p', { className: 'note', textContent: msg || loadText }), el('span', { className: 'gap' }), el('div', { className: 'row' }, btn('Change character', dressUp)), btn('Play with friends', () => { step = 1; menu(); }, 'main'), btn('Practice with bots', () => { if (view) practice(); }));
+      show(true, el('p', { className: 'note', textContent: msg || loadText }), el('span', { className: 'gap' }), el('div', { className: 'row' }, btn('Change character', dressUp)), btn('Play with friends', () => { step = 1; menu(); }, 'main'), btn('Practice with bots', () => { if (view) practice(); }));
     };
     const dressUp = async () => { try { await Loader.file('studio'); } catch { return; } cancelAnimationFrame(raf); Studio.open(() => { if (!dead && !stage) { menu(); look(); } }); };
     const net = msg => {
@@ -106,7 +106,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
           for (const q of kids.values()) q.seen = false;
           for (const p of list) {
             const L = p.look || mine0(), key = Wardrobe.code(L) + (p.g ? 'g' : ''); let q = kids.get(p.id); if (!q || q.key !== key) { if (q) drop(q); q = { key, man: null }; const mine1 = q; kids.set(p.id, q); Avatar.load(LOD, Avatar.partsOf(L)).then(() => { if (dead || kids.get(p.id) !== mine1) return; const m = mine1.man = Avatar.make(L, LOD); if (p.g) m.root.traverse(o => { if (o.isMesh) { o.material = view2.glass; o.castShadow = false; } }); const b = new T.Mesh(blobGeo, blobMat); b.position.y = .012; m.root.add(b); scene.add(m.root); }).catch(() => { if (kids.get(p.id) === mine1) kids.delete(p.id); }); }
-            q.seen = true; if (!q.man) continue; q.man.root.visible = !p.hide; q.man.pose({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + Math.PI, pitch: p.pitch || 0, punch: p.punch || 0, stun: p.stun, speed: p.speed ?? null, ground: p.ground !== false, act: p.act || 'idle' }, dt);
+            q.seen = true; if (!q.man) continue; q.man.root.visible = !p.hide; q.man.pose({ x: p.x, y: p.y, z: p.z, yaw: p.yaw + Math.PI, pitch: p.pitch || 0, punch: p.punch || 0, stun: p.stun, speed: p.speed ?? null, ground: p.ground !== false, act: p.act || 'idle', free: true }, dt);
           }
           for (const [id, q] of kids) if (!q.seen) { drop(q); kids.delete(id); }
           if (spots.length && lamps.length) { const c = k.scene.userData.eye || { x: 0, z: 0 }, near = [...lamps].sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.z) - Math.hypot(b[0] - c.x, b[1] - c.z)); spots.forEach((l, i) => { const n = near[i]; if (n) { l.position.set(n[0], H - .35, n[1]); l.bad = n[2]; l.color.set(n[2] ? '#ffd2a0' : m0?.look.lamp || '#ffffff'); } l.visible = !!n; }); }

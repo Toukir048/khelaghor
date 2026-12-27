@@ -49,7 +49,7 @@ GAMES.push({
       queue.push(d);
     };
     const draw = () => {
-      for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { c.fillStyle = (x + y) % 2 ? '#2b1534' : '#1f3160'; c.fillRect(x * S, y * S, S, S); }
+      for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { c.fillStyle = (x + y) % 2 ? '#b4dd72' : '#a6d263'; c.fillRect(x * S, y * S, S, S); }
       const at = p => [p[0] * S + S / 2, p[1] * S + S / 2];
       if (food) {
         const [x, y] = at(food);

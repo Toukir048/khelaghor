@@ -22,6 +22,8 @@
 
   const api = {
     audio() { if (!sound) return null; try { context(); if (audio.state !== 'running') audio.resume?.()?.catch(() => {}); return audio; } catch { return null; } },
+    // how tall a drawing 400 wide may be to fill this screen
+    tall: (lo, hi) => { const w = innerWidth, h = innerHeight; return Math.round(Math.max(lo, Math.min(hi, 400 * (h - 210) / Math.min(w - 16, 620)))); },
     hint(text) { $('hint').textContent = text; },
     sound: beep,
     played() { if (game) { Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); Me.coins += 20; } },
@@ -32,12 +34,12 @@
       if (!title) return;
       const h = document.createElement('strong'), p = document.createElement('span'), b = document.createElement('button');
       h.textContent = title; p.textContent = text; b.textContent = label; b.type = 'button'; b.onclick = run;
-      o.append(h, p, b); b.focus({ preventScroll: true });
+      o.append(h, p, b); if (cab.classList.contains('quick')) { if (!state) b.className = 'first'; else o.append(UI.btn('Lobby', () => front(), 'alt')); } if (!cab.classList.contains('front')) b.focus({ preventScroll: true });
     },
     // The set-up of a game, laid out like the settings: a name on the left, its choices on the right. Items with the same `in` share a row,
     // `step` is a list to go through with arrows, and the rest are buttons at the end.
     options(list) {
-      const box = $('options'), at = [...box.querySelectorAll('button')].indexOf(document.activeElement), { el, btn, row } = UI, rows = new Map(), acts = []; if (!list.length) { box.replaceChildren(); return; }
+      const box = $('options'), at = [...box.querySelectorAll('button')].indexOf(document.activeElement), { el, btn, row } = UI, rows = new Map(), acts = []; told(list); if (!list.length) { box.replaceChildren(); return; }
       const one = x => { const b = btn(x.label, x.run); if (x.pic) { const i = new Image(28, 26); i.src = x.pic; i.alt = ''; b.prepend(i); b.classList.add('pic'); } b.disabled = !!x.off; if ('on' in x) b.setAttribute('aria-pressed', x.on); return b; };
       for (const x of list) {
         if (x.step) { const n = x.step.length, go = d => () => x.set((x.at + d + n) % n), a = btn('', go(-1), 'arr prev'), z = btn('', go(1), 'arr'); a.setAttribute('aria-label', `${x.label}, previous`); z.setAttribute('aria-label', `${x.label}, next`); a.disabled = z.disabled = !!x.off; rows.set(x.label, row(x.label, el('div', { className: 'stepper' }, a, el('b', { textContent: x.step[x.at] }), z))); }
@@ -65,14 +67,22 @@
     for (const c of cards) { const e = c.querySelector('small'), t = CATALOG.find(g => g.id === c.dataset.id).score(); e.textContent = t; e.hidden = /^(0 |Best 0|Not )/.test(t); }
     const l = Store.get('recent', []).map(id => CATALOG.find(g => g.id === id)).filter(Boolean).slice(0, 4), r = $('recent'); r.hidden = !l.length; r.replaceChildren(UI.el('span', { textContent: 'Played last' }), ...l.map(g => { const a = UI.el('a', { href: '#' + g.id }, UI.el('i', { className: 'gi g-' + g.id }, UI.el('img', { src: 'img/' + g.art, alt: '' })), g.name); a.dataset.id = g.id; return a; })); $('chipxp').style.setProperty('--v', Me.part * 100 + '%'); $('chipname').textContent = Me.name; $('chiplevel').textContent = 'Lv.' + Me.level; $('chipface').replaceChildren(Me.draw(Me.face, Me.photo));
   };
+  /* ---- each game has its own lobby over the whole screen. 3D and board games bring theirs; the quick games get one here, with their set-up in it. ---- */
+  const FULL = ['tdm', 'cubes', 'hide', 'headball', 'ludo', 'lastcard'], sheet = k => { cab.classList.toggle('setup', k === 'setup'); cab.classList.toggle('rules', k === 'rules'); $('setup').setAttribute('aria-expanded', k === 'setup'); $('rules').setAttribute('aria-expanded', k === 'rules'); };
+  function told(list) { const rows = list.some(x => x.step || x.in); cab.classList.toggle('acting', !rows && list.length > 0); $('setup').hidden = !rows; if (!rows) sheet(''); $('setup').querySelector('small').textContent = [...list.filter(x => x.step).map(x => x.step[x.at]), ...list.filter(x => x.in && x.on).map(x => `${x.in}: ${x.label}`)].slice(0, 3).join(', '); }
+  $('setup').onclick = () => sheet(cab.classList.contains('setup') ? '' : 'setup'); $('rules').onclick = () => sheet(cab.classList.contains('rules') ? '' : 'rules'); $('shut').onclick = () => sheet(''); bezel.addEventListener('pointerdown', () => sheet(''));
+  let state = '';                                         // a quick game: '' in its lobby, 'on' while playing
+  const front = () => { if (!game || !cab.classList.contains('quick')) return; if (state) play?.pause?.(); state = ''; cab.classList.add('front'); $('front').hidden = false; $('fart').src = 'img/' + game.art; const t = game.score(); $('fbest').textContent = t; $('fbest').hidden = /^(0 |Best 0|Not )/.test(t); cab.scrollTop = 0; fit(); $('go').focus({ preventScroll: true }); };
+  const go = () => { if (!play || state) return; state = 'on'; cab.classList.remove('front'); $('front').hidden = true; const o = $('overlay'), b = o.querySelector('button'); if (!o.hidden && b) { if (b.className === 'first' || /^(Resume|Play|Drive)/.test(b.textContent)) b.click(); else if (!o.querySelector('.alt')) o.append(UI.btn('Lobby', () => front(), 'alt')); } fit(); };
+  $('go').onclick = go; const busy = () => !!game && state === 'on' && cab.classList.contains('quick');
   const idOf = hash => hash.slice(1).split('-')[0];   // #royale-ABCDE is an invite to a room
   const filled = () => !!document.fullscreenElement, fill = () => { if (window.KhelaPhone || filled()) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* the window itself is filled anyway */ } };
-  const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); };
+  const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); state = ''; sheet(''); cab.classList.remove('front', 'quick', 'full', 'acting'); $('front').hidden = true; if (game) cab.classList.remove('g-' + game.id); $('options').replaceChildren(); $('setup').hidden = true; };
   let from = 0; const open = async id => {
     const next = CATALOG.find(g => g.id === id); if (!next) return home();
-    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; Cloud.game = next.id; document.body.classList.add('ingame'); Store.set('last', id); Store.set('recent', [id, ...Store.get('recent', []).filter(q => q !== id)].slice(0, 6)); page('home'); cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
+    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; cab.classList.add('g-' + id, FULL.includes(id) ? 'full' : 'quick'); Cloud.game = next.id; document.body.classList.add('ingame'); Store.set('last', id); Store.set('recent', [id, ...Store.get('recent', []).filter(q => q !== id)].slice(0, 6)); page('home'); cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
     $('name').textContent = game.name; $('hint').textContent = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'Loading ' + game.name })); fit(); let g; try { g = await Loader.game(id); } catch { if (game === next) { $('stage').innerHTML = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'This game did not load. Check your internet.' }), UI.btn('Try again', () => open(id), 'act main')); } return; }
-    if (game !== next || play) return; $('stage').innerHTML = ''; $('hint').textContent = g.hint; play = g.mount($('stage'), api); tabs(); fit();
+    if (game !== next || play) return; $('stage').innerHTML = ''; $('hint').textContent = g.hint; if (cab.classList.contains('quick')) cab.classList.add('front'); play = g.mount($('stage'), api); tabs(); if (cab.classList.contains('quick')) front(); fit();
   };
   const home = () => { if (!game) return; const was = game.id; clear(); game = null; Cloud.game = null; Cloud.at(null); Cloud.sync(); cab.hidden = true; document.body.classList.remove('locked', 'ingame'); document.title = base; if (filled()) document.exitFullscreen().catch(() => {}); tabs(); scrollTo(0, from); document.querySelector(`.ban[data-id="${was}"]`)?.focus({ preventScroll: true }); };
   const inMatch = () => document.querySelector('.arena'), esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
@@ -83,19 +93,21 @@
     try { history.pushState(null, '', '#' + b.dataset.id); ours = true; } catch { /* the address is optional */ }
     open(b.dataset.id);
   });
-  $('back').onclick = leave;
+  $('back').onclick = () => { if (busy()) front(); else leave(); };
   // The phone's back button: a running match shows its menu, a game goes back to the list.
   const route = () => {
     if (game && inMatch() && !location.hash.startsWith('#' + game.id + '-')) { try { history.pushState(null, '', '#' + game.id); } catch { /* the address is optional */ } esc(); return; }
+    if (busy() && idOf(location.hash) !== game.id) { try { history.pushState(null, '', '#' + game.id); } catch { /* the address is optional */ } front(); return; }
     const id = idOf(location.hash); if (!CATALOG.some(g => g.id === id)) { ours = false; home(); } else if (id !== game?.id || location.hash.includes('-')) open(id);
   };
   addEventListener('popstate', route);
-  window.goBack = () => { if (document.querySelector('.voices')) { esc(); return true; } if (!game) return false; if (inMatch()) esc(); else leave(); return true; };
+  window.goBack = () => { if (document.querySelector('.voices')) { esc(); return true; } if (!game) return false; if (inMatch()) esc(); else if (busy()) front(); else leave(); return true; };
 
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
     const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (!k) return;
     if (k === 'space' && document.activeElement?.closest('button')) return;   // let the focused button work
+    if (cab.classList.contains('front')) return;
     if (play?.key?.(k)) e.preventDefault();
   });
   addEventListener('keyup', e => { const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) play?.keyup?.(k); });
@@ -103,18 +115,18 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) play?.pause?.(); });
 
   /* ---- the game board as large as the window allows ---- */
+  function deckH() { if (!cab.matches('.setup,.rules')) cab.style.setProperty('--deck', document.querySelector('.deck').offsetHeight + 'px'); }
   function fit() {
-    bezel.style.width = ''; if (!game) return; const wide = innerWidth > innerHeight * 1.1, poster = $('stage').querySelector('.poster'); cab.classList.toggle('wide', wide); cab.classList.toggle('scene', !!poster);
-    const st = getComputedStyle(cab), W = cab.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = cab.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom), rest = wide ? 0 : [...cab.children].reduce((n, c) => n + (c === bezel ? 16 : c.offsetHeight), 0);
-    if (poster) { bezel.style.width = Math.min(wide ? W * .66 : W, 1100) + 'px'; poster.style.height = Math.max(wide ? 200 : 300, H - rest - (wide ? 16 : 0)) + 'px'; return; }
-    const box = $('stage').getBoundingClientRect(), k = (box.height || 1) / (box.width || 1), w = Math.min(wide ? W * .62 : W, (H - rest - (wide ? 16 : 0)) / k + 16); bezel.style.width = Math.max(220, w) + 'px';
+    bezel.style.width = ''; if (!game) return; const wide = innerWidth > innerHeight * 1.1; cab.classList.toggle('wide', wide); deckH(); if (!cab.classList.contains('quick') || !state) return;
+    const st = getComputedStyle(cab), W = cab.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = cab.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom), rest = wide ? 0 : [...cab.children].reduce((n, c) => n + (c === bezel ? 14 : c.offsetHeight), 0), box = $('stage').getBoundingClientRect(), k = (box.height || 1) / (box.width || 1);
+    bezel.style.width = Math.max(220, Math.min(wide ? W * .64 : W, (H - rest) / k)) + 'px';
   }
   const mark = () => { $('full').textContent = filled() ? 'Exit full screen' : 'Full screen'; $('full').setAttribute('aria-pressed', filled()); fit(); setTimeout(fit, 250); };
   $('full').hidden = touch || !document.documentElement.requestFullscreen; $('full').onclick = () => { filled() ? document.exitFullscreen().catch(() => {}) : fill(); };
   addEventListener('resize', fit); document.addEventListener('fullscreenchange', mark);
   cab.addEventListener('click', () => { if (touch && !inMatch()) fill(); });   // opened by an invite link, or full screen was swiped away
-  addEventListener('keydown', e => { if (e.key === 'Escape' && game && !inMatch() && !document.querySelector('.voices')) leave(); });
-  new ResizeObserver(fit).observe($('options')); new ResizeObserver(fit).observe($('hint'));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && game && !inMatch() && !document.querySelector('.voices')) { if (cab.matches('.setup,.rules')) sheet(''); else if (busy()) front(); else leave(); } });
+  new ResizeObserver(fit).observe($('options')); new ResizeObserver(fit).observe($('hint')); new ResizeObserver(() => deckH()).observe(document.querySelector('.deck'));
 
   const label = () => { $('mute').setAttribute('aria-pressed', sound); };
   $('mute').onclick = () => { Sound.on = !sound; beep('tick'); };
