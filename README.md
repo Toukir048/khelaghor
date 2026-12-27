@@ -64,4 +64,4 @@ Diamond ore lies below Y 12 and needs a copper hammer; three diamonds make the d
 
 ## Accounts, friends and leaderboards
 
-Run `server/khelaghor.sql` in a Supabase project and put its address and public key in `js/cloud-config.js`. Until then the site hides these buttons. Tables are closed; the site only calls the `kg_` functions. Passwords are stored as bcrypt hashes. Scores are sent by the player's own device, so a determined cheater can fake them.
+Run `server/khelaghor.sql` in a Supabase project and put its address and public key in `js/cloud-config.js`. Without them the site hides these buttons. Tables are closed; the site only calls the `kg_` functions. Passwords are stored as bcrypt hashes. Scores are sent by the player's own device, so a determined cheater can fake them.

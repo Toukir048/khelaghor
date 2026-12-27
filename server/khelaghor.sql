@@ -25,13 +25,13 @@ revoke all on kg_players, kg_tokens, kg_tries, kg_friends, kg_asks, kg_scores fr
 
 -- helpers, not callable from outside
 create or replace function kg_hash(t text) returns text language sql immutable set search_path = public, extensions as $$ select encode(digest(coalesce(t, ''), 'sha256'), 'hex') $$;
-create or replace function kg_err(t text) returns jsonb language sql immutable as $$ select jsonb_build_object('error', t) $$;
+create or replace function kg_err(t text) returns jsonb language sql immutable set search_path = public as $$ select jsonb_build_object('error', t) $$;
 create or replace function kg_who(t text) returns uuid language plpgsql security definer set search_path = public, extensions as $$
 declare p uuid; begin
   update kg_tokens set used = now() where hash = kg_hash(t) and used > now() - interval '180 days' returning player into p; return p;
 end $$;
-create or replace function kg_ip() returns text language plpgsql stable as $$
-begin return 'ip:' || coalesce(split_part(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ',', 1), '?'); exception when others then return 'ip:?'; end $$;
+create or replace function kg_ip() returns text language plpgsql stable set search_path = public as $$
+declare h json; begin h := current_setting('request.headers', true)::json; return 'ip:' || coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1), '?'); exception when others then return 'ip:?'; end $$;
 -- true when something was tried too often lately; otherwise notes this try
 create or replace function kg_much(k text, most int, span interval) returns boolean language plpgsql security definer set search_path = public as $$
 begin
