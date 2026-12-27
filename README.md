@@ -3,7 +3,7 @@
 Ten browser games in plain HTML, CSS and JavaScript. No build step.
 
 - Highway rush, a 3D car game with coins and a garage
-- Itkhola, a 3D island of blocks to dig, build and fly over, with a survival mode where ghosts come out at night, and rooms for up to 4 friends to build together
+- Itkhola, a big 3D island world of blocks to dig, build and fly over, with farm animals, birds, fish and command blocks; a survival mode with ghosts at night; three missions where a monster comes after some time to build; and rooms for up to 4 friends to build together
 - Ogniboloy, a 3D shooter in first or third person with sliding, four maps (container yard, old town, green village, and the full map Sonar Char where 18 players drop in by parachute), a button layout you can arrange, and three modes (team battle, free for all, battle royale): 2 to 4 players online with room codes, bots can fill the rest
 - Lukochuri, a 3D hide and seek for 2 to 6 players online: hiders become things and have two lives, seekers use radar and punch, and a counter leap freezes a seeker. Three maps, bots
 - Head ball, 3D football against the computer, 2 players on one device, or up to 4 players online with a room code
@@ -41,6 +41,8 @@ Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then
 `app/Khelaghor.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). Its source is in `android/`.
 
 ## Credits
+
+Itkhola's sounds (`audio/itkhola.mp3`) are real recordings, all CC0: drums and tabla from the [Sonic Pi samples](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples), animals, trains, steps and water from freesound.org clips by felix.blume, musicradiocreative, odilonmarcenaro, zwier, nigelcoop, pepv, urupin, keweldog, Heigh-hoo, kyles, stijnjobse, justingregoire, soundmary and Mydo1.
 
 Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) and generated patterns.
 

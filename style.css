@@ -241,3 +241,8 @@ a.plain:not([hidden]){display:inline-flex;align-items:center;color:inherit;text-
 .mid .things .recipe{flex-direction:row;grid-column:span 2;text-align:left;gap:8px;min-height:56px}.recipe b,.recipe small{display:block}.recipe .thing b{display:inline}.recipe small{font-weight:500;opacity:.85;text-transform:lowercase}.mid .things button:disabled{opacity:.45}
 .mid .guns button[aria-pressed=true]{background:var(--mango);color:var(--plum)}
 @media(max-width:700px),(max-height:360px){.itk .pad.cell{width:41px;height:41px}.itk .hearts{bottom:calc(var(--b) + 50px)}}
+
+.itk .boss{left:50%;top:calc(var(--t) + 2px);transform:translateX(-50%);width:min(340px,42%);text-align:center;font-weight:800;font-size:15px}.itk .boss i{display:block;height:10px;margin-top:3px;border-radius:5px;background:#0009;overflow:hidden;position:relative}.itk .boss i::after{content:"";position:absolute;inset:0;background:#e5342b;transform-origin:left;transform:scaleX(var(--f,1));transition:transform .2s}
+.itk .cross.got::after{background:#ff4b43;transform:scale(1.8)}
+.mid #order{width:100%;font-family:ui-monospace,monospace;font-size:16px;text-transform:none;text-align:left;letter-spacing:0}.mid .chips{display:flex;flex-wrap:wrap;gap:6px;max-height:128px;overflow:auto;width:100%;justify-content:center}.mid .chips button{min-height:36px;padding:6px 10px;font-size:13px;font-family:ui-monospace,monospace}
+.lobby .task{display:block;width:min(420px,100%);text-align:left;padding:9px 14px}.lobby .task b,.lobby .task small{display:block}.lobby .task small{font-weight:500;opacity:.9;margin-top:2px}

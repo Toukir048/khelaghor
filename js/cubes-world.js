@@ -1,8 +1,8 @@
 // Itkhola: the block world without drawing: making the island, light, block shapes, walking and digging.
 const Cubes = (() => {
-  const N = 160, H = 64, SEA = 18, C = 16, AREA = N * N;     // the island is N by N blocks and H high; pieces are C wide
+  const N = 320, H = 64, SEA = 18, C = 16, AREA = N * N, O = 80, OLD = 160;     // the map is N by N blocks and H high; pieces are C wide. The first island (OLD wide) sits in the middle, O blocks in.
   // Pictures in textures/cubes_c.webp, from the top.
-  const P = { grass: 0, side: 1, soil: 2, sand: 3, stone: 4, cobble: 5, planks: 6, bark: 7, end: 8, brick: 9, plaster: 10, roof: 11, straw: 12, snow: 13, coal: 14, copper: 15, gold: 16, glass: 17, lamp: 18, box: 19, cloth: 20, tile: 21 };
+  const P = { grass: 0, side: 1, soil: 2, sand: 3, stone: 4, cobble: 5, planks: 6, bark: 7, end: 8, brick: 9, plaster: 10, roof: 11, straw: 12, snow: 13, coal: 14, copper: 15, gold: 16, glass: 17, lamp: 18, box: 19, cloth: 20, tile: 21, order: 22, cactus: 23 };
   // hard: seconds to dig by hand. pick: a pickaxe helps. kind: cube, leaf, cross (grass and flowers), water, clear.
   const B = [null,
     { name: 'Grass', p: [P.grass, P.side, P.soil], hard: .7, drop: 2 }, { name: 'Soil', p: P.soil, hard: .6 }, { name: 'Sand', p: P.sand, hard: .55 }, { name: 'Stone', p: P.stone, hard: 3.6, pick: 1, drop: 5 }, { name: 'Stone wall', p: P.cobble, hard: 3.6, pick: 1 },
@@ -10,8 +10,9 @@ const Cubes = (() => {
     { name: 'Roof tiles', p: P.roof, hard: 1.8, pick: 1 }, { name: 'Straw', p: P.straw, hard: .6 }, { name: 'Snow', p: P.snow, hard: .5 }, { name: 'Coal', p: P.coal, hard: 4.2, pick: 1 }, { name: 'Copper', p: P.copper, hard: 5, pick: 2 }, { name: 'Gold', p: P.gold, hard: 5.6, pick: 2 },
     { name: 'Glass', p: P.glass, kind: 'clear', hard: .4 }, { name: 'Lamp', p: P.lamp, light: 15, hard: .6 }, { name: 'Crate', p: P.box, hard: 1.4 },
     { name: 'Red cloth', p: P.cloth, tint: '#c8372d', hard: .7 }, { name: 'Blue cloth', p: P.cloth, tint: '#2f6fb8', hard: .7 }, { name: 'Yellow cloth', p: P.cloth, tint: '#f0b429', hard: .7 }, { name: 'Green cloth', p: P.cloth, tint: '#2e8a57', hard: .7 }, { name: 'Marble tiles', p: P.tile, hard: 2.4, pick: 1 },
-    { name: 'Water', kind: 'water' }, { name: 'Tall grass', kind: 'cross', hard: .05 }, { name: 'Red flower', kind: 'cross', tint: '#e5342b', hard: .05 }, { name: 'Yellow flower', kind: 'cross', tint: '#ffc52e', hard: .05 }, { name: 'Flame leaves', kind: 'leaf', tint: '#ff5a2a', hard: .25 }];
-  const WATER = 25, GRASS = 1, SOIL = 2, SAND = 3, STONE = 4, LOG = 7, LEAF = 8, LAMP = 18, FLAME = 29;
+    { name: 'Water', kind: 'water' }, { name: 'Tall grass', kind: 'cross', hard: .05 }, { name: 'Red flower', kind: 'cross', tint: '#e5342b', hard: .05 }, { name: 'Yellow flower', kind: 'cross', tint: '#ffc52e', hard: .05 }, { name: 'Flame leaves', kind: 'leaf', tint: '#ff5a2a', hard: .25 },
+    { name: 'White cloth', p: P.cloth, hard: .7 }, { name: 'Command block', p: P.order, hard: 1 }, { name: 'Cactus', p: P.cactus, hard: .8 }, { name: 'Pine leaves', kind: 'leaf', tint: '#4f8f62', hard: .25 }];
+  const WATER = 25, GRASS = 1, SOIL = 2, SAND = 3, STONE = 4, LOG = 7, LEAF = 8, LAMP = 18, FLAME = 29, ORDER = 31, CACTUS = 32, PINE = 33;
   const solid = new Uint8Array(256), full = new Uint8Array(256), dim = new Uint8Array(256), glow = new Uint8Array(256); B.forEach((b, i) => { if (!b) return; solid[i] = +(!b.kind || b.kind === 'leaf' || b.kind === 'clear'); full[i] = +!b.kind; dim[i] = b.kind === 'leaf' || b.kind === 'water' ? 2 : b.kind ? 0 : 16; glow[i] = b.light || 0; });
   const at = (x, y, z) => x + z * N + y * AREA, inside = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < N && z < N && y < H;
 
@@ -21,35 +22,48 @@ const Cubes = (() => {
     const hash = (x, y, z) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647) + Math.imul(seed, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }, ease = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
     const n2 = (x, z, k) => { const a = Math.floor(x), b = Math.floor(z), u = ease(x - a), v = ease(z - b); return mix(mix(hash(a, k, b), hash(a + 1, k, b), u), mix(hash(a, k, b + 1), hash(a + 1, k, b + 1), u), v); };
     const n3 = (x, y, z, k) => { const c = Math.floor(y), t = ease(y - c); return mix(n2(x, z, k + c * 17), n2(x, z, k + c * 17 + 17), t); }, fbm = (x, z, k) => n2(x, z, k) * .55 + n2(x * 2.1, z * 2.1, k + 1) * .28 + n2(x * 4.3, z * 4.3, k + 2) * .17;
-    const top = new Uint8Array(AREA), M = N / 2;
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const dx = (x - M) / M, dz = (z - M) / M, edge = Math.hypot(dx, dz) + (fbm(x / 26, z / 26, 40) - .5) * .42, land = ease(Math.max(0, Math.min(1, (.97 - edge) / .3))), hill = Math.pow(Math.max(0, fbm(x / 46, z / 46, 1) - .4) / .6, 1.45), near = ease(Math.min(1, Math.hypot(x - M, z - M) / 26));
-      const h = SEA - 9 + land * (11.5 + fbm(x / 20, z / 20, 9) * 5.5 + hill * 70 * near), y1 = Math.max(3, Math.min(H - 12, Math.round(h))), i = x + z * N; top[i] = y1; const beach = y1 <= SEA + 1, high = y1 > 41 + n2(x / 5, z / 5, 60) * 4, slope = Math.abs(fbm((x + 1) / 46, z / 46, 1) - fbm((x - 1) / 46, z / 46, 1)) * hill > .012 && y1 > 30;
+    // x and z below are counted from the corner of the first island, so islands saved before the map grew stay as they were.
+    const top = new Uint8Array(AREA), bio = new Uint8Array(AREA), M = OLD / 2, unit = v => Math.max(0, Math.min(1, v));   // bio: 0 home, 1 desert, 2 snow, 3 jungle, 4 plains
+    for (let z = -O; z < N - O; z++) for (let x = -O; x < N - O; x++) {
+      const dx = (x - M) / M, dz = (z - M) / M, edge = Math.hypot(dx, dz) + (fbm(x / 26, z / 26, 40) - .5) * .42, land = ease(unit((.97 - edge) / .3)), hill = Math.pow(Math.max(0, fbm(x / 46, z / 46, 1) - .4) / .6, 1.45), near = ease(Math.min(1, Math.hypot(x - M, z - M) / 26)), soft = fbm(x / 20, z / 20, 9) * 5.5;
+      let h = SEA - 9 + land * (11.5 + soft + hill * 70 * near), kind = 0, steep = hill; const out = Math.max(-x, x - OLD + 1, -z, z - OLD + 1);
+      if (out > 0) {                                         // the ring of new land round the first island: one kind of country on each side
+        const rim = Math.min(x + O, z + O, N - 1 - O - x, N - 1 - O - z), a = Math.atan2(z - M, x - M) + (fbm(x / 34, z / 34, 520) - .5) * 1.1, q = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4, seam = unit((Math.PI / 4 - Math.abs(a - Math.round(a / (Math.PI / 2)) * Math.PI / 2)) / .5), l2 = ease(unit((fbm(x / 34, z / 34, 500) - .3) / .17)) * ease(unit((out - fbm(x / 17, z / 17, 580) * 26 + 6) / 10)) * ease(unit((rim + 8 - fbm(x / 21, z / 21, 600) * 46) / 16)) * ease(unit((rim - 3) / 6)), k = [1, 4, 3, 2][q], hl = Math.pow(Math.max(0, fbm(x / 40, z / 40, 540) - .42) / .58, 1.35);
+        const rise = k === 2 ? 5 + hl * 88 : k === 1 ? Math.pow(Math.sin((x * .6 + z * .35 + fbm(x / 18, z / 18, 560) * 26) / 7) * .5 + .5, 1.5) * 4.5 : k === 3 ? hl * 52 : hl * 16, g = SEA - 9 + l2 * (11.5 + soft + rise * seam); if (g > h) { h = g; kind = k; steep = hl; }
+      }
+      const y1 = Math.max(3, Math.min(H - 12, Math.round(h))), X = x + O, Z = z + O, i = X + Z * N; top[i] = y1; bio[i] = kind; const beach = y1 <= SEA + 1, high = kind === 1 ? false : y1 > (kind === 2 ? 23 : 41) + n2(x / 5, z / 5, 60) * 4, slope = !kind && Math.abs(fbm((x + 1) / 46, z / 46, 1) - fbm((x - 1) / 46, z / 46, 1)) * steep > .012 && y1 > 30 || kind > 1 && Math.abs(fbm((x + 1) / 40, z / 40, 540) - fbm((x - 1) / 40, z / 40, 540)) * steep > .014 && y1 > 28;
       for (let y = 0; y <= y1; y++) {
-        let k = y > y1 - 4 ? beach ? SAND : high ? y === y1 ? 13 : STONE : slope ? STONE : y === y1 ? GRASS : SOIL : STONE;
+        let k = y > y1 - 4 ? beach || kind === 1 ? SAND : slope && kind ? STONE : high ? y === y1 ? 13 : kind === 2 && y > y1 - 3 ? SOIL : STONE : slope ? STONE : y === y1 ? GRASS : SOIL : STONE;
         if (y && y < y1 - 3 && k === STONE) {                // caves, then coal, copper and gold deeper down
-          const v = n3(x / 11, y / 7, z / 11, 200), q = n3(x / 9, y / 8, z / 9, 700); if (y > 1 && Math.abs(v - .5) < .055 && Math.abs(q - .5) < .09 && (y1 > SEA + 3 || y < y1 - 7)) k = 0; else { const o = n3(x / 3.1, y / 3.1, z / 3.1, 1500), r = n3(x / 2.9, y / 2.9, z / 2.9, 2600); if (o > .8) k = 14; else if (r > .82 && y < 26) k = 15; else if (r < .15 && y < 13) k = 16; }
+          const v = n3(x / 11, y / 7, z / 11, 200), q = y > 1 && Math.abs(v - .5) < .055 ? n3(x / 9, y / 8, z / 9, 700) : 9; if (Math.abs(q - .5) < .09 && (y1 > SEA + 3 || y < y1 - 7)) k = 0; else { const o = n3(x / 3.1, y / 3.1, z / 3.1, 1500), r = o > .8 ? .5 : n3(x / 2.9, y / 2.9, z / 2.9, 2600); if (o > .8) k = 14; else if (r > .82 && y < 26) k = 15; else if (r < .15 && y < 13) k = 16; }
         }
         if (k) cells[i + y * AREA] = k;
       }
       for (let y = y1 + 1; y <= SEA; y++) cells[i + y * AREA] = WATER;
     }
     const put = (x, y, z, k, soft) => { if (inside(x, y, z) && (!soft || !solid[cells[at(x, y, z)]])) cells[at(x, y, z)] = k; };
-    w.top = top;
+    w.top = top; w.bio = bio;
     // a small house by the spawn point, to show what the blocks can do
-    const hx = M + 7, hz = M - 9, hy = Math.max(SEA + 2, top[hx + 4 + (hz + 3) * N]); for (let x = -2; x < 11; x++) for (let z = -2; z < 14; z++) { for (let y = hy + 1; y < hy + 14; y++) put(hx + x, y, hz + z, 0); for (let y = hy; y > hy - 6; y--) put(hx + x, y, hz + z, y === hy ? GRASS : SOIL, y < hy); put(hx + x, hy, hz + z, GRASS); top[hx + x + (hz + z) * N] = hy; }
+    const hx = O + M + 7, hz = O + M - 9, hy = Math.max(SEA + 2, top[hx + 4 + (hz + 3) * N]); for (let x = -2; x < 11; x++) for (let z = -2; z < 14; z++) { for (let y = hy + 1; y < hy + 14; y++) put(hx + x, y, hz + z, 0); for (let y = hy; y > hy - 6; y--) put(hx + x, y, hz + z, y === hy ? GRASS : SOIL, y < hy); put(hx + x, hy, hz + z, GRASS); top[hx + x + (hz + z) * N] = hy; }
     for (let x = 0; x < 9; x++) for (let z = 0; z < 7; z++) { put(hx + x, hy, hz + z, 24); const e = x === 0 || x === 8 || z === 0 || z === 6, c = (x === 0 || x === 8) && (z === 0 || z === 6); if (e) for (let y = 1; y < 5; y++) put(hx + x, hy + y, hz + z, c ? LOG : y === 1 ? 5 : y < 4 && (z === 0 || z === 6 ? x === 2 || x === 6 : z === 3) ? 17 : 9); }
     for (const y of [1, 2, 3]) put(hx + 4, hy + y, hz + 6, 0); for (let i = 0; i < 5; i++) for (let x = -1; x < 10; x++) { put(hx + x, hy + 5 + i, hz - 1 + i, 11); put(hx + x, hy + 5 + i, hz + 7 - i, 11); if ((x === 0 || x === 8) && i) for (let z = i; z < 7 - i; z++) put(hx + x, hy + 4 + i, hz + z, 10); } for (let x = 0; x < 9; x++) put(hx + x, hy + 5, hz + 3, 6);
     put(hx + 4, hy + 4, hz + 3, LAMP); put(hx + 2, hy + 1, hz + 1, 19); put(hx + 7, hy + 1, hz + 1, 19); put(hx + 1, hy + 1, hz + 5, 22); put(hx + 2, hy + 3, hz + 7, LAMP); put(hx + 6, hy + 3, hz + 7, LAMP); w.home = [hx + 4.5, hy + 1, hz + 12.5];
-    // trees, grass and flowers
-    for (let z = 4; z < N - 4; z++) for (let x = 4; x < N - 4; x++) {
-      const y = top[x + z * N], i = at(x, y, z), r = hash(x, 900, z); if (cells[i] !== GRASS || cells[i + AREA] || Math.hypot(x - w.home[0], z - w.home[2] + 7) < 12) continue; const wood = n2(x / 19, z / 19, 300);
-      let ok = r < (wood > .55 ? .05 : .006); if (ok) for (let a = -3; a <= 3 && ok; a++) for (let b = -3; b <= 3; b++) if (cells[at(x + a, y + 2, z + b)] === LOG) { ok = false; break; }
-      if (ok) {
-        const tall = 4 + Math.floor(hash(x, 901, z) * 4), red = hash(x, 902, z) < .13, wide = 2.6 + hash(x, 903, z) * 1; for (let t = 1; t <= tall; t++) put(x, y + t, z, LOG); const cy = y + tall + .4; if (tall > 5) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (hash(x + a, 904, z + b) < .5) put(x + a, y + tall - 2, z + b, LOG, true);
-        for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) for (let t = -2; t <= 4; t++) { const d = Math.hypot(a / wide, (y + tall + t - cy) / 2.2, b / wide) + (hash(x + a, y + t, z + b) - .5) * .34; if (d < 1 && inside(x + a, y + tall + t, z + b) && !cells[at(x + a, y + tall + t, z + b)]) cells[at(x + a, y + tall + t, z + b)] = red ? FLAME : LEAF; }
-      } else if (r > .8 - wood * .25) cells[i + AREA] = r > .985 ? 27 : r > .97 ? 28 : 26;
-    }
+    // trees, grass and flowers: the first island first, then the new land
+    const grow = (x, z) => {                                 // counted from the first island again
+      const X = x + O, Z = z + O, y = top[X + Z * N], i = at(X, y, Z), r = hash(x, 900, z), kind = bio[X + Z * N], ground = cells[i]; if (cells[i + AREA] || Math.hypot(X - w.home[0], Z - w.home[2] + 7) < 12) return; const wood = n2(x / 19, z / 19, 300);
+      if (kind === 1) { if (ground !== SAND || y < SEA + 2) return; if (r < .006) { const t = 2 + Math.floor(hash(x, 901, z) * 3); for (let q = 1; q <= t; q++) put(X, y + q, Z, CACTUS, true); } else if (r > .996 && y < SEA + 5) palm(X, y, Z, x, z); return; }
+      if (kind && ground === SAND && y === SEA + 1 && r < .02 && kind > 2) { palm(X, y, Z, x, z); return; } if (ground !== GRASS && !(kind === 2 && ground === 13)) return;
+      let ok = r < (kind === 3 ? .045 + wood * .05 : kind === 2 ? wood > .45 ? .05 : .008 : kind === 4 ? .004 : wood > .55 ? .05 : .006); if (ok) for (let a = -3; a <= 3 && ok; a++) for (let b = -3; b <= 3; b++) if (cells[at(X + a, y + 2, Z + b)] === LOG) { ok = false; break; }
+      if (ok && kind === 2) {                                // a pine: rings that get smaller towards the tip
+        const tall = 7 + Math.floor(hash(x, 901, z) * 5); for (let t = 1; t <= tall; t++) put(X, y + t, Z, LOG); for (let t = 2; t <= tall + 1; t++) { const w1 = Math.max(.6, (tall + 2 - t) * .36 + ((t & 1) ? .7 : 0)); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (Math.hypot(a, b) <= w1) put(X + a, y + t, Z + b, PINE, true); } if (cells[at(X, y + tall + 1, Z)] !== PINE) put(X, y + tall + 1, Z, PINE, true);
+      } else if (ok) {
+        const tall = (kind === 3 ? 7 : 4) + Math.floor(hash(x, 901, z) * (kind === 3 ? 6 : 4)), red = hash(x, 902, z) < (kind === 3 ? .05 : .13), wide = 2.6 + hash(x, 903, z) * 1 + (kind === 3 ? .4 : 0); for (let t = 1; t <= tall; t++) put(X, y + t, Z, LOG); const cy = y + tall + .4; if (tall > 5) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (hash(x + a, 904, z + b) < .5) put(X + a, y + tall - 2, Z + b, LOG, true);
+        for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) for (let t = -2; t <= 4; t++) { const d = Math.hypot(a / wide, (y + tall + t - cy) / 2.2, b / wide) + (hash(x + a, y + t, z + b) - .5) * .34; if (d < 1 && inside(X + a, y + tall + t, Z + b) && !cells[at(X + a, y + tall + t, Z + b)]) cells[at(X + a, y + tall + t, Z + b)] = red ? FLAME : LEAF; }
+      } else if (ground === GRASS && r > .8 - wood * .25 - (kind === 3 ? .15 : 0)) cells[i + AREA] = r > .985 ? 27 : r > .97 ? 28 : 26;
+    };
+    const palm = (X, y, Z, x, z) => { const t = 5 + Math.floor(hash(x, 905, z) * 3); for (let q = 1; q <= t; q++) put(X, y + q, Z, LOG, true); put(X, y + t + 1, Z, LEAF, true); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { put(X + a, y + t + 1, Z + b, LEAF, true); put(X + a * 2, y + t + 1, Z + b * 2, LEAF, true); put(X + a * 3, y + t, Z + b * 3, LEAF, true); put(X + a + b, y + t, Z + b + a, LEAF, true); } };
+    for (let z = 4; z < OLD - 4; z++) for (let x = 4; x < OLD - 4; x++) grow(x, z);
+    for (let z = 5 - O; z < N - O - 5; z++) for (let x = 5 - O; x < N - O - 5; x++) if (x < -4 || z < -4 || x > OLD + 3 || z > OLD + 3) grow(x, z);
     const lay = (i, k) => { cells[i] = k; w.edits.set(i, k); }; if (edits) for (const [i, k] of edits) if (i >= 0 && i < cells.length && (B[k] || !k)) lay(i, k);
 
     /* ---- light: daylight falls straight down, then spreads; lamps shine 15 blocks ---- */
@@ -72,12 +86,19 @@ const Cubes = (() => {
       for (let Y = 0; Y < H; Y++) for (let Z = z0; Z <= z1; Z++, n += W) { const s = at(x0, Y, Z); a.set(sky.subarray(s, s + W), n); b.set(warm.subarray(s, s + W), n); }
       shine(x0, x1, z0, z1); n = 0; for (let Y = 0; Y < H; Y++) for (let Z = z0; Z <= z1; Z++) for (let X = x0; X <= x1; X++, n++) { const j = at(X, Y, Z); if (sky[j] !== a[n] || warm[j] !== b[n]) mark(X, Z); } mark(x, z); return true;
     };
+    // Many blocks at once ([x, y, z, k] each) with the light worked out a single time.
+    w.many = list => {
+      let x0 = N, x1 = 0, z0 = N, z1 = 0, n = 0; for (const [x, y, z, k] of list) { if (!inside(x, y, z) || y < 1 || cells[at(x, y, z)] === k) continue; lay(at(x, y, z), k); n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } if (!n) return 0;
+      x0 = Math.max(0, x0 - 15); x1 = Math.min(N - 1, x1 + 15); z0 = Math.max(0, z0 - 15); z1 = Math.min(N - 1, z1 + 15); shine(x0, x1, z0, z1); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) w.dirty.add(a + b * (N / C)); return n;
+    };
     const mark = (x, z) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const X = x + a, Z = z + b; if (X >= 0 && Z >= 0 && X < N && Z < N) w.dirty.add(Math.floor(X / C) + Math.floor(Z / C) * (N / C)); } };
     const flood = (x, y, z) => { const q = [[x, y, z]]; let n = 0; while (q.length && n < 400) { const [a, b, c] = q.pop(); if (!inside(a, b, c) || cells[at(a, b, c)]) continue; lay(at(a, b, c), WATER); mark(a, c); n++; q.push([a + 1, b, c], [a - 1, b, c], [a, b, c + 1], [a, b, c - 1], [a, b - 1, c]); } };
     w.code = () => [...w.edits].map(([i, k]) => i.toString(36) + ':' + k).join(';');
     return w;
   };
-  const read = s => String(s || '').split(';').filter(Boolean).map(e => { const [i, k] = e.split(':'); return [parseInt(i, 36), Number(k) | 0]; }).filter(([i, k]) => i >= 0 && k >= 0 && k < B.length);
+  // Islands saved before the map grew count their blocks on the smaller map: move them to the middle of the big one.
+  const moved = i => { const y = Math.floor(i / OLD / OLD), r = i - y * OLD * OLD; return at(r % OLD + O, y, Math.floor(r / OLD) + O); };
+  const read = (s, old) => String(s || '').split(';').filter(Boolean).map(e => { const [i, k] = e.split(':'), n = parseInt(i, 36); return [old ? moved(n) : n, Number(k) | 0]; }).filter(([i, k]) => i >= 0 && k >= 0 && k < B.length);
 
   /* ---- shapes: one piece of the world as triangles, with soft light at every corner ---- */
   // normal, then the four corners as [x, y, z], and which two directions run along the face
@@ -121,9 +142,9 @@ const Cubes = (() => {
   const R = .3, TALL = 1.75, hits = (w, x, y, z) => { for (let a = Math.floor(x - R); a <= Math.floor(x + R); a++) for (let c = Math.floor(z - R); c <= Math.floor(z + R); c++) for (let b = Math.floor(y); b <= Math.floor(y + TALL); b++) if (b < 0 || solid[w.get(a, b, c)]) return true; return false; };
   // i: { x, y, yaw, jump, down, run }, p.fly: hovering. Returns the speed of a hard landing.
   const move = (w, p, i, dt) => {
-    const l = Math.max(1, Math.hypot(i.x, i.y)), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), fx = i.x / l, fy = i.y / l, wet = p.wet = w.get(p.x, p.y + .5, p.z) === WATER, s = p.fly ? i.run ? 14 : 8 : wet ? 2.6 : i.run && fy > .4 ? 5.9 : 4.3, k = Math.min(1, dt * (p.fly ? 6 : p.ground ? 12 : wet ? 5 : 3.5));
+    const l = Math.max(1, Math.hypot(i.x, i.y)), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), fx = i.x / l, fy = i.y / l, wet = p.wet = w.get(p.x, p.y + .5, p.z) === WATER, s = (p.fly ? i.run ? 14 : 8 : wet ? 2.6 : i.run && fy > .4 ? 5.9 : 4.3) * (i.quick || 1), k = Math.min(1, dt * (p.fly ? 6 : p.ground ? 12 : wet ? 5 : 3.5));
     p.vx += ((cos * fx - sin * fy) * s - p.vx) * k; p.vz += ((-sin * fx - cos * fy) * s - p.vz) * k; let land = 0;
-    if (p.fly) p.vy += ((i.jump ? 7 : 0) - (i.down ? 7 : 0) - p.vy) * Math.min(1, dt * 9); else if (wet) p.vy += ((i.jump ? 3.4 : i.down ? -3 : -.9) - p.vy) * Math.min(1, dt * 4); else { if (i.jump && p.ground) { p.vy = 8.1; p.ground = false; } p.vy = Math.max(-38, p.vy - 24 * dt); }
+    if (p.fly) p.vy += ((i.jump ? 7 : 0) - (i.down ? 7 : 0) - p.vy) * Math.min(1, dt * 9); else if (wet) p.vy += ((i.jump ? 3.4 : i.down ? -3 : -.9) - p.vy) * Math.min(1, dt * 4); else { if (i.jump && p.ground) { p.vy = 8.1 * (i.spring || 1); p.ground = false; } p.vy = Math.max(-38, p.vy - 24 * dt); }
     for (const [q, v] of [['x', 'vx'], ['z', 'vz']]) {
       const was = p[q]; p[q] = Math.max(R + .01, Math.min(N - R - .01, p[q] + p[v] * dt)); if (!hits(w, p.x, p.y, p.z)) continue;
       const t = p[q]; if ((p.ground || wet) && !p.fly && (Math.abs(fx) + Math.abs(fy) > .3)) { const up = Math.floor(p.y + 1.001); if (!hits(w, p.x, up, p.z) && !hits(w, p.x - (q === 'x' ? t - was : 0), up, p.z - (q === 'z' ? t - was : 0))) { p.rise = (p.rise || 0) + up - p.y; p.y = up; continue; } }   // climb one block without a jump
@@ -134,7 +155,7 @@ const Cubes = (() => {
   // The first block along a line of sight, and the empty cell in front of it.
   const aim = (w, o, d, far = 5.5) => {
     let x = Math.floor(o[0]), y = Math.floor(o[1]), z = Math.floor(o[2]); const s = d.map(v => v > 0 ? 1 : -1), t = d.map(v => Math.abs(1 / (v || 1e-9))), m = [x, y, z].map((c, n) => (d[n] > 0 ? c + 1 - o[n] : o[n] - c) * t[n]); let f = [0, 0, 0], at1 = 0;
-    for (let n = 0; n < 40 && at1 <= far; n++) { const k = w.get(x, y, z); if (k && k !== WATER && inside(x, y, z)) return { x, y, z, k, n: f, t: at1 }; const a = m[0] < m[1] ? m[0] < m[2] ? 0 : 2 : m[1] < m[2] ? 1 : 2; at1 = m[a]; m[a] += t[a]; f = [0, 0, 0]; f[a] = -s[a]; if (a === 0) x += s[0]; else if (a === 1) y += s[1]; else z += s[2]; } return null;
+    for (let n = 0; n < 40 + far * 2 && at1 <= far; n++) { const k = w.get(x, y, z); if (k && k !== WATER && inside(x, y, z)) return { x, y, z, k, n: f, t: at1 }; const a = m[0] < m[1] ? m[0] < m[2] ? 0 : 2 : m[1] < m[2] ? 1 : 2; at1 = m[a]; m[a] += t[a]; f = [0, 0, 0]; f[a] = -s[a]; if (a === 0) x += s[0]; else if (a === 1) y += s[1]; else z += s[2]; } return null;
   };
-  return { N, H, SEA, C, P, B, WATER, solid, full, make, read, shape, single, move, hits, aim, at, inside, TALL };
+  return { N, H, SEA, C, O, P, B, WATER, ORDER, solid, full, make, read, shape, single, move, walk: move, hits, aim, at, inside, TALL };
 })();
