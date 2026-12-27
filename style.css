@@ -375,3 +375,9 @@ body:has(.settings)>.dock{display:none}@media(min-width:760px){.settings>*{max-w
 .vtalk button>*{pointer-events:none}
 .vtalk .tline b{color:inherit}
 .arena.itk>.vtalk{right:calc(var(--r) + 60px);top:calc(var(--t) + 50px)}
+/* one page at a time: what is below another page is not shown */
+.voices.page:has(~.voices.page),.voices.page:has(~.voices.mine){visibility:hidden}
+.page .pback{position:relative}.pback::before{position:absolute;left:50%;top:50%;margin:0!important;transform:translate(-32%,-50%) rotate(45deg)!important}
+.settings .line.wide{align-items:stretch}.settings .line.wide>div,.settings .line.wide .swt{width:100%}.settings .line.wide .swt button{flex:1 1 0;min-width:0;padding:0 4px}
+.settings .stabs{position:relative}
+.arena .fear{inset:0;opacity:.8;background:radial-gradient(75% 85% at 50% 48%,#0000 35%,#02040899 78%,#000000e0),repeating-linear-gradient(0deg,#0000 0 2px,#00000014 2px 3px)}

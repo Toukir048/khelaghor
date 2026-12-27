@@ -1,7 +1,7 @@
 // Hide and seek rules. Only the room host runs this. Movement and rays come from tdm-sim.js on the current map.
 const HideSim = (() => {
   if (typeof module !== 'undefined') { global.TDM = require('./tdm-sim.js'); global.HideMaps = require('./hide-maps.js'); }
-  const HIDE = 30, SEEK = 180, SHOW = 30, CHANGE = 2, FISTS = 12, REST = 5, LIVES = 2, GHOST = 3, STUN = 3, FIST = 1.15, RADAR = 15, RANGE = 16, COUNTER = 20, NEAR = 3.2, K = k => HideMaps.KINDS[k];
+  const HIDE = 30, SEEK = 240, SHOW = 30, CHANGE = 2, FISTS = 12, REST = 5, LIVES = 2, GHOST = 3, STUN = 3, FIST = 1.15, RADAR = 15, RANGE = 18, COUNTER = 20, NEAR = 3.2, K = k => HideMaps.KINDS[k];
   const shape = p => { const [, w, d, h] = K(p.kind); p.rad = Math.max(.16, Math.min(w, d) / 2); p.tall = h; };
   // people: [{ id, bot }], seekers: ids
   function create(map, people, seekers) {
@@ -50,19 +50,19 @@ const HideSim = (() => {
     };
     const seekAi = (p, dt) => {
       const a = p.ai, i = p.in; i.f = 0; if (g.phase === 'hide') { i.x = i.y = 0; return; } a.t -= dt; let foe = null;
-      for (const q of hiders()) { const d = Math.hypot(q.x - p.x, q.z - p.z), w = Math.atan2(-(q.x - p.x), -(q.z - p.z)); if (q.ghost > 0) { a.sus[q.id] = 0; continue; } if (d > 14 || Math.cos(w - p.yaw) < .25 && a.on !== q || !sees(p, q)) { a.sus[q.id] = Math.max(0, (a.sus[q.id] || 0) - dt * .03); continue; } const moving = Math.hypot(q.vx, q.vz) > .6; a.sus[q.id] = (a.sus[q.id] || 0) + dt * (moving ? 1.5 : Math.max(0, 1 - d / 8) * .15); if (a.sus[q.id] > 1 && (!foe || a.on === q)) foe = q; }
-      if (g.shown && !foe) { const q = hiders().filter(q => !(q.ghost > 0)).sort((q, w) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(w.x - p.x, w.z - p.z))[0]; if (q) foe = q; } a.on = foe; if (foe) { const o = TDM.shoulder(p, p.yaw), dx = foe.x - o[0], dz = foe.z - o[2], d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), turn = Math.atan2(Math.sin(to - i.yaw), Math.cos(to - i.yaw)); i.yaw += turn * Math.min(1, dt * 6); i.f = Math.abs(turn) < .3 && Math.hypot(foe.x - p.x, foe.z - p.z) < 1.35 ? 1 : 0; a.chase = (a.chase || 0) - dt; if (a.chase <= 0) { a.chase = .5; a.path = path(p.x, p.z, foe.x, foe.z); } if (!follow(p, dt, g.shown ? .9 : 1)) { i.yaw += turn * Math.min(1, dt * 8); i.y = d > .7 ? .9 : 0; i.x = 0; } return; }
+      for (const q of hiders()) { const d = Math.hypot(q.x - p.x, q.z - p.z), w = Math.atan2(-(q.x - p.x), -(q.z - p.z)); if (q.ghost > 0) { a.sus[q.id] = 0; continue; } if (d > 14 || Math.cos(w - p.yaw) < .25 && a.on !== q || !sees(p, q)) { a.sus[q.id] = Math.max(0, (a.sus[q.id] || 0) - dt * .03); continue; } const moving = Math.hypot(q.vx, q.vz) > .6; a.sus[q.id] = (a.sus[q.id] || 0) + dt * (moving ? 1.5 : Math.max(0, 1 - d / 7) * .1); if (a.sus[q.id] > 1 && (!foe || a.on === q)) foe = q; }
+      if (g.shown && !foe) { const q = hiders().filter(q => !(q.ghost > 0)).sort((q, w) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(w.x - p.x, w.z - p.z))[0]; if (q) foe = q; } a.on = foe; if (foe) { const o = TDM.shoulder(p, p.yaw), dx = foe.x - o[0], dz = foe.z - o[2], d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), turn = Math.atan2(Math.sin(to - i.yaw), Math.cos(to - i.yaw)); i.yaw += turn * Math.min(1, dt * 6); i.f = Math.abs(turn) < .3 && Math.hypot(foe.x - p.x, foe.z - p.z) < 1.3 ? 1 : 0; a.chase = (a.chase || 0) - dt; if (a.chase <= 0) { a.chase = .5; a.path = path(p.x, p.z, foe.x, foe.z); } if (!follow(p, dt, g.shown ? .86 : .95)) { i.yaw += turn * Math.min(1, dt * 8); i.y = d > .7 ? .9 : 0; i.x = 0; } return; }
       if (g.phase === 'seek' && !p.scan && rand() < dt) i.r++; if (a.ping?.length) { const t = a.ping.shift(); a.path = path(p.x, p.z, ...t); a.wait = 0; for (const q of hiders()) if (Math.hypot(q.x - t[0], q.z - t[1]) < .5) a.sus[q.id] = Math.max(a.sus[q.id] || 0, .4); a.ping = []; }
       i.pitch += (-.12 - i.pitch) * Math.min(1, dt * 3); if (a.wait > 0) { a.wait -= dt; i.x = i.y = 0; i.yaw += dt * a.spin; if (a.guess && rand() < dt * .5) { a.guess = false; i.f = 1; } return; }
-      if (!follow(p, dt, .8)) { a.path = path(p.x, p.z, ...spot()); a.wait = .3 + rand() * .8; a.spin = (rand() - .5) * 3; a.guess = rand() < .5; }
+      if (!follow(p, dt, .74)) { a.path = path(p.x, p.z, ...spot()); a.wait = .3 + rand() * .8; a.spin = (rand() - .5) * 3; a.guess = rand() < .5; }
     };
     g.leave = id => { const p = g.players.find(q => q.id === id); if (!p) return; g.players = g.players.filter(q => q !== p); check(); };
     g.step = dt => {
       if (g.over) return; g.time += dt; g.left -= dt; if (g.left <= 0) { if (g.phase === 'hide') { g.phase = 'seek'; g.left = SEEK; map.open(); TDM.world(map.boxes, map.HX, map.HZ); free = open(false); reach = flood(...map.start)[1]; emit('go'); } else { finish('h'); return; } } if (g.phase === 'seek' && !g.shown && g.left <= SHOW) { g.shown = true; emit('show'); }
       for (const p of g.players) {
         if (!p.alive) continue; if (p.bot) p.role === 's' ? seekAi(p, dt) : hideAi(p, dt); const i = p.in; p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); for (const k of ['ghost', 'stun', 'scan', 'leap', 'free', 'wait']) p[k] = Math.max(0, p[k] - dt);
-        if (p.role === 's') { p.cd -= dt; if (p.fists < FISTS && (p.rest += dt) > REST) { p.rest = 0; p.fists++; } if (p.stun > 0) { p.vx = p.vz = 0; p.j = i.j; p.lr = i.r; continue; } p.fast = 1.04; TDM.move(p, { ...i, c: 0, ads: 0 }, dt); if (i.r !== p.lr) { p.lr = i.r; if (!p.scan && g.phase === 'seek') p.ai.ping = radar(p); } if (i.f && p.cd <= 0) { punch(p); if (g.over) return; } continue; }
-        p.lock = !!i.l && !p.free; if (!p.lock) p.face = p.yaw; p.fast = p.ghost > 0 ? 1.3 : g.shown ? 1.07 : .95; TDM.move(p, p.lock ? { ...i, x: 0, y: 0, c: 0 } : { ...i, c: 0 }, dt);
+        if (p.role === 's') { p.cd -= dt; if (p.fists < FISTS && (p.rest += dt) > REST) { p.rest = 0; p.fists++; } if (p.stun > 0) { p.vx = p.vz = 0; p.j = i.j; p.lr = i.r; continue; } p.fast = .74; TDM.move(p, { ...i, c: 0, ads: 0 }, dt); if (i.r !== p.lr) { p.lr = i.r; if (!p.scan && g.phase === 'seek') p.ai.ping = radar(p); } if (i.f && p.cd <= 0) { punch(p); if (g.over) return; } continue; }
+        p.lock = !!i.l && !p.free; if (!p.lock) p.face = p.yaw; p.fast = p.ghost > 0 ? 1 : g.shown ? .78 : .7; TDM.move(p, p.lock ? { ...i, x: 0, y: 0, c: 0 } : { ...i, c: 0 }, dt);
         if (i.m !== p.lm) { p.lm = i.m; if (!p.bot) morph(p); } if (i.q !== p.lq) { p.lq = i.q; counter(p); }
       }
       g.events = g.events.filter(e => g.time - e.at < .8);
