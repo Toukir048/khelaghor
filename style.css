@@ -380,5 +380,5 @@ body:has(.settings)>.dock{display:none}@media(min-width:760px){.settings>*{max-w
 .page .pback{position:relative}.pback::before{position:absolute;left:50%;top:50%;margin:0!important;transform:translate(-32%,-50%) rotate(45deg)!important}
 .settings .line.wide{align-items:stretch}.settings .line.wide>div,.settings .line.wide .swt{width:100%}.settings .line.wide .swt button{flex:1 1 0;min-width:0;padding:0 4px}
 .settings .stabs{position:relative}
-.arena .fear{inset:0;opacity:.8;background:radial-gradient(75% 85% at 50% 48%,#0000 35%,#02040899 78%,#000000e0),repeating-linear-gradient(0deg,#0000 0 2px,#00000014 2px 3px)}
+.arena .fear{inset:0;opacity:.5;background:radial-gradient(75% 85% at 50% 48%,#0000 35%,#02040899 78%,#000000e0),repeating-linear-gradient(0deg,#0000 0 2px,#00000014 2px 3px)}
 .thead{display:flex;align-items:center;justify-content:space-between;margin:-4px -4px 2px 0}.vtalk .tpop .tshut{min-width:46px;width:46px;padding:0;border-radius:50%}.thead svg{width:22px;height:22px}
