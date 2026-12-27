@@ -5,7 +5,7 @@ const People = (() => {
     players: [{ id: 'sakib', name: 'Sakib', sex: 'm' }, { id: 'jony', name: 'Jony', sex: 'm' }, { id: 'tania', name: 'Tania', sex: 'f' }, { id: 'liza', name: 'Liza', sex: 'f' }]
   };
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
-  const models = {}, waiting = {}; let moves = null, libs = null;
+  const LIGHT = ['karim', 'rafi', 'nila', 'mitu'], models = {}, waiting = {}; let moves = null, libs = null;
   const base = async () => {
     libs ||= (async () => { if (!window.THREE) await script('js/vendor/three.min.js'); if (!window.GLTFKit) await script('js/vendor/gltf.min.js'); moves = await (await fetch('models/moves.json?v=8')).json(); })();
     try { await libs; } catch (e) { libs = null; throw e; }
@@ -13,7 +13,7 @@ const People = (() => {
   const load = async (list, progress = () => {}) => {
     await base();
     let n = 0; progress(0, list.length);
-    await Promise.all(list.map(p => (waiting[p.id] ||= (async () => { try { const r = await fetch(`models/${p.id}.glb`); if (!r.ok) throw new Error(p.id); models[p.id] = await new GLTFKit.GLTFLoader().parseAsync(await r.arrayBuffer(), ''); } catch (e) { delete waiting[p.id]; throw e; } })()).then(() => progress(++n, list.length))));
+    await Promise.all(list.map(p => (waiting[p.id] ||= (async () => { try { const r = await fetch(`models/${p.id}${Quality.fast && LIGHT.includes(p.id) ? '_l' : ''}.glb`); if (!r.ok) throw new Error(p.id); models[p.id] = await new GLTFKit.GLTFLoader().parseAsync(await r.arrayBuffer(), ''); } catch (e) { delete waiting[p.id]; throw e; } })()).then(() => progress(++n, list.length))));
   };
 
   const LIMB = ['L Clavicle', 'L UpperArm', 'L Forearm', 'L Hand', 'R Clavicle', 'R UpperArm', 'R Forearm', 'R Hand', 'L Thigh', 'L Calf', 'L Foot', 'L Toe0', 'R Thigh', 'R Calf', 'R Foot', 'R Toe0'];

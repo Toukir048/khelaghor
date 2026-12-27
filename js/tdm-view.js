@@ -3,7 +3,7 @@
 function createTDMView(world) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
   const renderer = new T.WebGLRenderer({ antialias: !Quality.fast, powerPreference: 'high-performance' });
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * Store.get('bright', 100) / 100; renderer.shadowMap.enabled = true; renderer.shadowMap.type = Quality.low ? T.BasicShadowMap : Quality.fast ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * Store.get('bright', 100) / 100; renderer.shadowMap.enabled = true; renderer.shadowMap.type = Quality.low ? T.BasicShadowMap : Quality.fast ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   const fast = Quality.fast, low = Quality.low; let ratio = low ? Math.min(devicePixelRatio, .85) : fast ? Math.min(devicePixelRatio, 1.1) : Math.min(devicePixelRatio, 2);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, !world && TDM.shown === 3 ? 420 : 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); Surfaces.sky(renderer, scene); if (Quality.low && !world && TDM.shown === 3) { camera.far = 125; camera.updateProjectionMatrix(); scene.fog.near = 34; scene.fog.far = 112; scene.children.find(o => o.renderOrder === -1).scale.multiplyScalar(.5); }
   scene.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .12));
@@ -66,7 +66,7 @@ function createTDMView(world) {
   if (marks.length) put(merge(marks), paint, false);
   }
   if (!world && !village) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26, w = 9 + rnd() * 12, d = 9 + rnd() * 9, X = Math.cos(a) * r, Z = Math.sin(a) * r; far.push(piece(rect(d, h, w), ['#9c958c', '#a89f93', '#8b8a88'][i % 3], X, h / 2, Z, 0, -a)); for (let f = 1; f < h / 3.2; f++) far.push(piece(unit, '#4f5a63', X - Math.cos(a) * d * .5, f * 3.2, Z - Math.sin(a) * d * .5, 0, -a, 0, .12, 1.5, w * .86)); } put(merge(far), paint, false); }
-  renderer.shadowMap.needsUpdate = true;
+  if (!world) Land.slice(scene, 34); renderer.shadowMap.needsUpdate = true;
 
   /* ---- weapons: -z is the muzzle ---- */
 
@@ -74,6 +74,8 @@ function createTDMView(world) {
   const UP = V(0, 1, 0), dirv = V(0, 0, 0), TINT2 = ['#9dbcf0', '#f0b684'];
   const blob = texture(64, 64, x => { const g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
   const flashMap = texture(128, 128, x => { x.translate(64, 64); const g = x.createRadialGradient(0, 0, 2, 0, 0, 60); g.addColorStop(0, '#fff'); g.addColorStop(.25, 'rgba(255,220,120,.95)'); g.addColorStop(1, 'rgba(255,120,20,0)'); x.fillStyle = g; x.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = i % 2 ? 20 : 60; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); });
+  // Weapons in other people's hands: only the larger faces, which is all one can see from there
+  const THIN = GUN.map(g => { const P = g.attributes.position, n = P.count / 3, a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), size = Array.from({ length: n }, (_, i) => { a.fromBufferAttribute(P, i * 3); b.fromBufferAttribute(P, i * 3 + 1).sub(a); c.fromBufferAttribute(P, i * 3 + 2).sub(a); return [b.cross(c).length(), i]; }).sort((p, q) => q[0] - p[0]), all = size.reduce((s, q) => s + q[0], 0), list = []; let s = 0; for (const [k, i] of size) { if (s > all * .95) break; s += k; list.push(i * 3, i * 3 + 1, i * 3 + 2); } const h = new T.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(list); return h; });
   const men = new Map();
   const tag = (name, team) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = '700 34px "Chakra Petch","Baloo Da 2",sans-serif'; x.textAlign = 'center'; x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(name, 128, 38); x.fillStyle = team ? '#ffb266' : '#8cc6ff'; x.fillText(name, 128, 38); x.beginPath(); x.moveTo(118, 50); x.lineTo(138, 50); x.lineTo(128, 62); x.fill(); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(.2, .05, 1); s.material.sizeAttenuation = false; s.renderOrder = 5; return s; };
   const soldier = (id, team, who) => {
@@ -118,7 +120,7 @@ function createTDMView(world) {
       const sh = B['R UpperArm'].p, pistol = s.gun === 4, bounce = Math.sin(ph * 2) * go * (.012 + run * .014 + fast * .02) * (s.ads ? .3 : 1), tilt = Math.sin(ph) * go * (.03 + fast * .13) * slack;
       // ready: shouldered and pointing where you look. slack: carried low. sprinting: held across the chest.
       const aim = flatQ.clone().multiply(dq(s.pitch * R * (1 - F * .3) + slack * (fast * .5 - (1 - fast) * (pistol ? .9 : .5)) - q.load * .28 + q.kick * .02 + breath, slack * (pistol ? .1 : .5 + fast * .62) + q.load * .3 + tilt, q.load * .35 + slack * fast * .25)), hold = V(pistol ? -.13 : -.055, s.ads ? .085 : .045, pistol ? -.46 : -.285 + q.kick * .045).applyQuaternion(aim), low = pistol ? V(-.14, -.3, -.3) : V(-.05 - fast * .04, -.2 + fast * .02, -.26); hold.lerp(low, slack); hold.y += bounce; hold.x += tilt * .25;
-      if (m.gun.geometry !== GUN[s.gun]) m.gun.geometry = GUN[s.gun]; m.gun.position.copy(sh).add(hold); m.gun.quaternion.copy(aim); m.gun.updateMatrix();
+      { const g1 = (fast || Math.hypot(s.x - camera.position.x, s.z - camera.position.z) > 7 ? THIN : GUN)[s.gun]; if (m.gun.geometry !== g1) m.gun.geometry = g1; } m.gun.position.copy(sh).add(hold); m.gun.quaternion.copy(aim); m.gun.updateMatrix();
       const inGun = (x, y, z) => V(x, y, z).applyMatrix4(m.gun.matrix), way = (x, y, z) => V(x, y, z).normalize().applyQuaternion(aim), pole = (x, y, z) => V(x, y, z).applyQuaternion(flatQ);
       const [rf, rt, lf, lt, rp, lp] = holdAt(s.gun, way, inGun);
       let rh = rp, lh = lp;
@@ -216,7 +218,7 @@ function createTDMView(world) {
   };
 
   let frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
-  let slow = 0;
+  const dome = scene.children.find(o => o.renderOrder === -1 && o.isMesh); let slow = 0, late = 1 / 60, since = 0, calm = 0, sorry = 0, top = ratio; if (!world) Land.reach = 1;
   return {
     canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, get load() { return { ...renderer.info.render }; }, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
     flinch(id) { const q = men.get(id); if (q) { q.ouch = 1; q.side = Math.random() < .5 ? -1 : 1; } }, toss(id) { const q = men.get(id); if (q) { q.toss = 1; q.hot = .9; } },
@@ -224,14 +226,15 @@ function createTDMView(world) {
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {
-      Surfaces.wind.value = performance.now() / 1000; if (!world && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
-      const least = low ? .55 : fast ? .75 : phone ? world ? .85 : 1.2 : 1; if (dt > .03) slow++; else slow = Math.max(0, slow - .5); if (slow > 45) { slow = 0; if (ratio > least + .02) { ratio = Math.max(least, ratio * .85); size(W, H); } else Quality.tooSlow(); }
+      dome?.position.copy(camera.position); Surfaces.wind.value = performance.now() / 1000; if (!world && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
+      // The picture gets coarser when frames come late, and finer again when they have been on time for a while. If that is not enough, plants and rocks near you get simpler too.
+      const least = low ? .5 : fast ? .65 : phone ? .85 : 1; late += ((Math.min(dt, .1)) - late) * .05; if (++since > 40) { if (late > .0235) { since = 0; calm = 0; if (ratio > least + .02) { top = Math.max(least, ratio * .94); ratio = Math.max(least, ratio * (late > .034 ? .78 : .88)); size(W, H); } else if (!world && Land.reach > .4) Land.reach -= .3; else if (++sorry > 3) Quality.tooSlow(); } else if (late < .0182 && ratio < top - .03) { if (++calm > 420) { calm = 0; since = 0; ratio = Math.min(top, ratio * 1.1); size(W, H); } } else calm = 0; }
       for (const q of men.values()) q.seen = false; for (const s of list) { pose(s, dt); if (s.chute || chutes.size) canopy(s, dt); } if (!list.length) { for (const c of chutes.values()) scene.remove(c.g); chutes.clear(); } for (const [id, q] of men) if (!q.seen) { drop(q); men.delete(id); }
       balls.forEach((b, i) => { const n = nades[i]; b.visible = !!n; if (n) b.position.set(n[1], n[2], n[3]); });
       for (let i = live.length - 1; i >= 0; i--) { const m = live[i], u = m.userData; u.t += dt * 190; if (u.t > u.l) { m.visible = false; live.splice(i, 1); continue; } const len = Math.min(5, u.l - u.t); m.scale.set(1, 1, Math.max(.01, len)); dirv.copy(u.b).sub(u.a).normalize(); m.position.copy(u.a).addScaledVector(dirv, u.t + len / 2); m.quaternion.setFromUnitVectors(V(0, 0, 1), dirv); }
       for (let i = 0; i < N; i++) { const p = pv[i]; if (p.t <= 0) continue; p.t -= dt; p.v.y -= 9 * dt; pp[i * 3] += p.v.x * dt; pp[i * 3 + 1] = p.t <= 0 ? -50 : Math.max(.02, pp[i * 3 + 1] + p.v.y * dt); pp[i * 3 + 2] += p.v.z * dt; } pg.attributes.position.needsUpdate = pg.attributes.color.needsUpdate = true;
       bt += dt; if (bt > .28) fire2.visible = false; else { fire2.scale.setScalar(2 + bt * 22); fire2.material.opacity = 1 - bt / .28; }
-      renderer.render(scene, camera); if (shown1 && !shown1.hide) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, eyeCam); renderer.autoClear = true; }
+      renderer.info.reset(); renderer.render(scene, camera); if (shown1 && !shown1.hide) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, eyeCam); renderer.autoClear = true; }
     },
     dispose() { renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
   };

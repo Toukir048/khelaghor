@@ -34,7 +34,7 @@ const Quality = {
     if (!this.touch) return 2;
     const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8, gpu = this.gpu;
     if (mem <= 3 || cores <= 4 && mem < 8 || /Mali-(4|T|G31|G51|G52)|PowerVR|Adreno.*? ([1-5]\d\d|6[01]\d)\b|SwiftShader/i.test(gpu)) return 0;
-    return mem <= 4 || /Mali-(G57|G68|G71|G72|G76)|Adreno.*? (6[2-4]\d|7[01]\d)\b/i.test(gpu) ? 1 : 2;
+    return mem > 4 && /Adreno.*? (7[3-9]\d|8\d\d)\b|Immortalis|Mali-G7(10|15|20|25|8)\b|Apple/i.test(gpu) ? 2 : 1;   // High only for chips known to be strong
   },
   get level() { return this.pick === 'auto' ? Math.min(this.guess, Store.get('gfxAuto', 2)) : this.pick; },
   get fast() { return this.level < 2; },

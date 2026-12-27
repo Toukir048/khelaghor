@@ -473,3 +473,10 @@ body:has(.settings)>.dock{display:none}@media(min-width:760px){.settings>*{max-w
 @media(orientation:landscape) and (max-height:560px){.gate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);align-items:center;justify-items:center;gap:16px}.gtop{margin:0}.gcard{margin:auto 0}}@media(orientation:portrait) and (max-height:700px){.gl,.gr{display:none}.gicon{width:64px;height:64px}}
 .gtop :is(h1,p){position:relative}.gl,.gr{bottom:78px;width:112px;height:126px}.uidb b{white-space:nowrap}.mebig .uidb{gap:5px;padding-left:9px!important}.mebig .uidb b{font-size:17px;letter-spacing:0}
 .toast{width:max-content}@media(orientation:landscape) and (max-height:560px){.gate{align-items:start}.gtop{position:sticky;top:24px}.gicon{width:64px;height:64px}.gl,.gr{height:96px}}
+
+/* last card: throwing cards, and more life on the table */
+.lchand .lccard{touch-action:none;transition:left .42s cubic-bezier(.3,.9,.3,1),bottom .42s,transform .3s,filter .3s}.lchand .lccard.drag{z-index:99!important;transform:scale(1.14)!important;filter:drop-shadow(0 14px 14px #0007);cursor:grabbing;transition:transform .15s}
+.lc.aim .lcmat::after{content:"";position:absolute;inset:5%;border-radius:50%;box-shadow:inset 0 0 0 5px #fff6,inset 0 0 40px #fff3;transition:box-shadow .15s}.lc.drop .lcmat::after{box-shadow:inset 0 0 0 9px #ffef4a,inset 0 0 70px #ffef4aa6}.lc.drop .lcpile{scale:1.1}.lcpile{transition:scale .2s}
+.lccard.flip{filter:none;transform-style:preserve-3d}.lccard.flip>svg,.lcback{backface-visibility:hidden;-webkit-backface-visibility:hidden}.lcback{position:absolute;inset:0;transform:rotateY(180deg)}.lcback svg{display:block;width:100%;height:100%}
+.lcface{transition:scale .4s cubic-bezier(.3,1.5,.5,1)}.lcseat.now .lcface{scale:1.17}.lcwave{position:absolute;left:50%;top:var(--cy);width:var(--T);aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none}.lcconf{position:absolute;z-index:65;top:0;height:15px;border-radius:3px;pointer-events:none}
+.lcseat.now.timed .lcleft{background:#0000008c}.lc.idle .lcwave{display:none}
