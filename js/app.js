@@ -120,7 +120,7 @@
   $('mute').onclick = () => { Sound.on = !sound; beep('tick'); };
   // Settings can be opened from the list and from a game's own page; a game that is waiting there starts again with the new ones.
   const settings = tab => { play?.pause?.(); Settings.open(tab, { sound: Sound, audio: api.audio, beep, changed(dirty) { tabs(); if (dirty && game && !inMatch()) open(game.id); } }); };
-  $('gear').onclick = $('gear2').onclick = () => settings(); $('getapp').hidden = Update.inApp; $('apk').onclick = () => { $('apkhow').hidden = false; };
+  $('gear').onclick = $('gear2').onclick = () => settings(); $('getapp').hidden = Update.inApp; $('how').onclick = () => { const dock = document.querySelector('.dock'), off = () => sheet.close(), sheet = UI.sheet('howp', 'How it works', { page: true, shut: () => dock.removeEventListener('click', off, true) }), body = sheet.body; dock.addEventListener('click', off, true); for (const e of $('howto').children) body.append(e.cloneNode(true)); }; $('apk').onclick = () => { $('apkhow').hidden = false; };
   // The four pages behind the bar: the games are the page itself, the others lie over it.
   const docks = [...document.querySelectorAll('.dock button')], link = { settings, voices: () => Voices.open(api.audio), shut: () => dockAt('home') }; function dockAt(k) { for (const b of docks) if (b.dataset.tab === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   function page(k) { const at = document.querySelector('.club'); if (k === 'home') { if (at) Club.close(); else dockAt('home'); return; } if (at) Club.show(k); else { document.activeElement?.blur?.(); Club.open(k, link); } dockAt(k); }

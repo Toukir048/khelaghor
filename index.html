@@ -32,6 +32,7 @@
 <div class="sky" aria-hidden="true"><i class="sun"></i><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><i class="birds"></i><i class="k1"></i><i class="k2"></i><i class="land"></i><i class="palm p1"></i><i class="palm p2"></i><i class="wave w0"></i><i class="sail"><b></b></i><i class="wave w1"></i><i class="wave w2"></i></div>
 <header>
   <button id="chip" type="button" aria-label="Your profile"><span id="chipface"><span class="face drawn"></span></span><span class="who"><b id="chipname">Player</b><span class="lv"><small id="chiplevel">Lv.1</small><i class="xp" id="chipxp"></i></span></span></button>
+  <button id="how" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 9a3.600 3.600 0 1 1 5.300 3.200c-1.200.7-1.800 1.300-1.800 2.800" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><circle cx="12" cy="19" r="1.700" fill="currentColor"/></svg>How it works</button>
   <button id="gear" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><i id="dot" class="new" hidden></i></button>
 </header>
 <main>
@@ -64,11 +65,11 @@
     <a id="apk" class="act main" href="app/Khelaghor.apk" download="Khelaghor.apk">Download app</a>
     <ol id="apkhow" hidden><li>Open <b>Khelaghor.apk</b> from your Downloads.</li><li>If the phone asks, choose <b>Settings</b> and turn on <b>Allow from this source</b>.</li><li>Tap <b>Install</b>, then <b>Open</b>.</li></ol>
   </section>
-  <section class="about guides" aria-labelledby="guides"><h2 id="guides">Game guides</h2><p><a href="fire-circle.html">Fire Circle</a> <a href="block-island.html">Block Island</a> <a href="hide-and-seek.html">Hide and Seek</a> <a href="header-soccer.html">Header Soccer</a> <a href="ludo.html">Ludo</a> <a href="highway-rush.html">Highway Rush</a> <a href="mango-snake.html">Mango Snake</a> <a href="2048.html">2048</a> <a href="memory-match.html">Memory Match</a> <a href="tic-tac-toe.html">Tic Tac Toe</a> <a href="brick-breaker.html">Brick Breaker</a></p></section>
-  <section class="about" aria-labelledby="how"><h2 id="how">How to play with friends</h2>
-    <p>Open Fire Circle, Block Island, Hide and Seek, Header Soccer or Ludo, create a room and send the 5-letter code to your friends. They open the same game, type the code and join. It works on phones, tablets and computers, and nobody has to sign up. With a free account you can keep a friend list, visit a friend's room and get on the leaderboard.</p>
-    <p>On a slow phone, open Settings and set Graphics to Low. Download a game in Settings to play it without internet.</p>
-  </section>
+  <div id="howto" hidden>
+    <section class="about"><h3>Play with friends</h3><ol class="steps"><li><b>Open a game</b>Fire Circle, Block Island, Hide and Seek, Header Soccer or Ludo.</li><li><b>Create a room</b>You get a 5-letter code. Send it to your friends.</li><li><b>Friends join</b>They open the same game, type the code and join. Nobody has to sign up.</li></ol></section>
+    <section class="about"><h3>Good to know</h3><p>With a free account you can keep a friend list, visit a friend's room and get on the leaderboard.</p><p>On a slow phone, open Settings and set Graphics to Low. Download a game in Settings to play it without internet.</p></section>
+    <section class="about guides"><h3>Game guides</h3><p><a class="g-tdm" href="fire-circle.html">Fire Circle</a><a class="g-cubes" href="block-island.html">Block Island</a><a class="g-hide" href="hide-and-seek.html">Hide and Seek</a><a class="g-headball" href="header-soccer.html">Header Soccer</a><a class="g-ludo" href="ludo.html">Ludo</a><a class="g-car" href="highway-rush.html">Highway Rush</a><a class="g-snake" href="mango-snake.html">Mango Snake</a><a class="g-g2048" href="2048.html">2048</a><a class="g-memory" href="memory-match.html">Memory Match</a><a class="g-xo" href="tic-tac-toe.html">Tic Tac Toe</a><a class="g-bricks" href="brick-breaker.html">Brick Breaker</a></p></section>
+  </div>
 </main>
 <section class="cabinet" aria-labelledby="name" hidden>
   <div class="marquee"><button id="back" type="button" aria-label="Back to all games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Games</span></button><h2 id="name"></h2><button id="gear2" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg></button><button id="mute" type="button" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="yes" d="M16 8.500a5 5 0 0 1 0 7M18.500 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="no" d="M16 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
