@@ -84,7 +84,7 @@ const Herd = (() => {
 
 function createCubesLife(scene, dayOf) {
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rnd = (() => { let s = 77; return () => (s = s * 16807 % 2147483647) / 2147483647; })(), glow = [];
-  const lit = (o, k = .7) => { const m = new T.MeshStandardMaterial({ roughness: .88, metalness: 0, ...o }); glow.push([m, k]); return m; };
+  const lit = (o, k = .7) => { const m = Quality.mat({ roughness: .88, metalness: 0, ...o }); glow.push([m, k]); return m; };
 
   /* ---- coats: one picture per animal, sixteen tiles, drawn hair by hair ---- */
   const S = 192, sheet = paint => { const c = document.createElement('canvas'); c.width = c.height = S * 4; const x = c.getContext('2d'), tile = (i, f) => { x.save(); x.beginPath(); x.rect(i % 4 * S, (i >> 2) * S, S, S); x.clip(); x.translate(i % 4 * S, (i >> 2) * S); f(x); x.restore(); }; paint(tile); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };

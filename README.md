@@ -38,7 +38,7 @@ Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then
 
 ## Android app
 
-`app/Khelaghor.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). Its source is in `android/`.
+`app/Khelaghor.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). A button on its first page looks for a newer app (`app/version.json`), downloads it and asks Android to install it. Its source is in `android/`.
 
 ## Credits
 
@@ -55,3 +55,5 @@ Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) 
 - three.js and PeerJS, MIT, licences in `js/vendor`
 
 Made by Toukir
+
+Graphics: the button at the bottom of the first page goes through Auto, Low, Medium and High. Auto looks at the phone's memory and graphics chip, and steps down when a game stays slow (`Quality` in `js/store.js`).

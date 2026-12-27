@@ -23,7 +23,7 @@ const People = (() => {
     const T = THREE, src = models[id], root = new T.Group(), body = GLTFKit.clone(src.scene), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(); body.rotation.y = Math.PI; root.add(body);
     const mesh = []; body.traverse(o => { if (o.isMesh) mesh.push(o); });
     for (const m of mesh) {
-      m.frustumCulled = false; m.receiveShadow = true; m.material = m.material.clone(); m.material.roughness = .82; m.material.metalness = 0; m.material.envMapIntensity = .6; const color = new T.Color(tint);
+      m.frustumCulled = false; m.receiveShadow = true; m.material = Quality.low ? new T.MeshLambertMaterial({ map: m.material.map, side: m.material.side }) : m.material.clone(); if (m.material.map && Quality.low) m.material.map.anisotropy = 1; m.material.roughness = .82; m.material.metalness = 0; m.material.envMapIntensity = .6; const color = new T.Color(tint);
       m.material.onBeforeCompile = s => { s.uniforms.team = { value: color }; s.fragmentShader = 'uniform vec3 team;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + `if(${kit ? 'vMapUv.x<.5&&vMapUv.y<.5' : '!(vMapUv.x>.5&&vMapUv.y<.5)'}){float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));diffuseColor.rgb*=mix(team,vec3(1.),${kit ? 'smoothstep(.12,.34,(hi-lo)/max(hi,.02))' : 'smoothstep(.42,.6,(hi-lo)/max(hi,.02))*step(diffuseColor.b,diffuseColor.r)'});}`); }; m.material.customProgramCacheKey = () => 'people' + !!kit;
     }
     root.updateMatrixWorld(true); const find = n => body.getObjectByName('Bip01' + (n ? '_' + n.replace(/ /g, '_') : '')), B = {};

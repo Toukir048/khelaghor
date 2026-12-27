@@ -6,8 +6,9 @@ const Ludo = (() => {
   const at = (seat, pos) => pos < 0 || pos > 50 ? -1 : (pos + 13 * seat) % 52;            // place on the shared track
   // people: [{ id, name, bot }]
   const create = (kind, people, pieces = 4) => ({ kind, p: people.map((q, i) => ({ id: q.id, name: q.name, bot: !!q.bot, seat: SEATS[people.length][i], pos: kind === 'snake' ? [0] : Array(pieces).fill(-1), rank: 0 })), turn: Math.floor(Math.random() * people.length), ph: 'roll', die: 1, sixes: 0, opts: [], again: false, a: 0, ev: null });
-  const options = (s, v, i = s.turn) => s.p[i].pos.flatMap((x, t) => (s.kind === 'snake' ? x + v <= END : x < 0 ? v === 6 : x + v <= HOME) ? [t] : []);
-  const roll = (s, v) => { s.die = v; s.sixes = v === 6 ? s.sixes + 1 : 0; s.opts = s.sixes > 2 ? [] : options(s, v); s.again = v === 6 && s.sixes < 3; s.ph = 'move'; s.a++; s.ev = { k: 'roll', v, i: s.turn }; };
+  const options = (s, v, i = s.turn) => s.p[i].pos.flatMap((x, t) => (s.kind === 'snake' ? (x > 0 || v === 1) && x + v <= END : x < 0 ? v === 6 : x + v <= HOME) ? [t] : []);
+  // Ludo runs on the 6. Snakes and ladders runs on the 1: it brings the piece onto the board, and it always gives another roll.
+  const roll = (s, v) => { s.die = v; const snake = s.kind === 'snake'; s.sixes = !snake && v === 6 ? s.sixes + 1 : 0; s.opts = s.sixes > 2 ? [] : options(s, v); s.again = snake ? v === 1 : v === 6 && s.sixes < 3; s.ph = 'move'; s.a++; s.ev = { k: 'roll', v, i: s.turn }; };
   // Which rival pieces are sent back by a piece landing on pos. Two pieces of one colour together are safe.
   const cuts = (s, i, pos) => { const g = at(s.p[i].seat, pos); if (s.kind === 'snake' || g < 0 || SAFE.includes(g)) return []; return s.p.flatMap((q, j) => { if (j === i) return []; const here = q.pos.flatMap((x, t) => at(q.seat, x) === g ? [t] : []); return here.length === 1 ? [[j, here[0], q.pos[here[0]]]] : []; }); };
   const pick = (s, t) => {

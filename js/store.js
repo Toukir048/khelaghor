@@ -21,6 +21,29 @@ const Store = {
   clear() { this.data = {}; try { localStorage.removeItem(this.key); } catch { /* nothing to clear */ } }
 };
 Store.load();
+
+// How much the 3D games draw: 0 low, 1 medium, 2 high. "auto" looks at the device and steps down when a game stays slow.
+const Quality = {
+  NAMES: ['Low', 'Medium', 'High'], touch: matchMedia('(pointer:coarse)').matches,
+  get pick() { const p = Store.get('gfx', Store.get('fast', false) ? 1 : 'auto'); return [0, 1, 2].includes(p) ? p : 'auto'; },
+  get gpu() {
+    if (this.chip === undefined) try { const g = document.createElement('canvas').getContext('webgl'), i = g.getExtension('WEBGL_debug_renderer_info'); this.chip = String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch { this.chip = ''; }
+    return this.chip;
+  },
+  get guess() {
+    if (!this.touch) return 2;
+    const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8, gpu = this.gpu;
+    if (mem <= 3 || cores <= 4 && mem < 8 || /Mali-(4|T|G31|G51|G52)|PowerVR|Adreno.*? ([1-5]\d\d|6[01]\d)\b|SwiftShader/i.test(gpu)) return 0;
+    return mem <= 4 || /Mali-(G57|G68|G71|G72|G76)|Adreno.*? (6[2-4]\d|7[01]\d)\b/i.test(gpu) ? 1 : 2;
+  },
+  get level() { return this.pick === 'auto' ? Math.min(this.guess, Store.get('gfxAuto', 2)) : this.pick; },
+  get fast() { return this.level < 2; },
+  get low() { return this.level < 1; },
+  next() { const l = ['auto', 0, 1, 2]; Store.set('gfx', l[(l.indexOf(this.pick) + 1) % 4]); },
+  tooSlow() { if (this.pick === 'auto' && !this.told && this.level) { this.told = true; Store.set('gfxAuto', this.level - 1); } },   // from the next match on
+  // The full material on good devices, a much cheaper one on low.
+  mat(o = {}) { if (!this.low) return new THREE.MeshStandardMaterial(o); const { roughness, metalness, envMapIntensity, roughnessMap, metalnessMap, normalMap, bumpMap, bumpScale, envMap, ...rest } = o; return new THREE.MeshLambertMaterial(rest); }
+};
 const GAMES = [];
 
 // Canvas sized in game units, sharp on high-density screens.

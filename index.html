@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <header>
@@ -21,24 +21,25 @@
 </header>
 <section id="getapp" class="getapp" aria-label="Android app" hidden>
   <img src="icon.png" alt="" width="56" height="56">
-  <p><b>Khelaghor for Android</b><span>17 MB, free. Plays without internet too.</span></p>
-  <a id="apk" href="app/Khelaghor.apk" download="Khelaghor.apk"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v11m-5-5l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Download app</a>
+  <p><b id="appname">Khelaghor for Android</b><span id="appnote" role="status">17 MB, free. Plays without internet too.</span></p>
+  <a id="apk" href="app/Khelaghor.apk" download="Khelaghor.apk"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v11m-5-5l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download app</span></a>
+  <button id="renew" type="button" hidden>Check for update</button>
   <ol id="apkhow" hidden><li>Open <b>Khelaghor.apk</b> from your Downloads.</li><li>If the phone asks, choose <b>Settings</b> and turn on <b>Allow from this source</b>.</li><li>Tap <b>Install</b>, then <b>Open</b>.</li></ol>
 </section>
 <main>
   <nav id="games" aria-label="Games"></nav>
-  <section class="cabinet" aria-labelledby="name">
-    <div class="marquee"><h2 id="name"></h2></div>
-    <dl id="hud"></dl>
-    <div class="bezel"><div id="stage"></div><div id="overlay" hidden></div></div>
-    <div class="deck">
-      <div id="options"></div>
-      <div id="pad"></div>
-      <p id="hint"></p>
-      <button id="full" type="button" aria-pressed="false">Full screen</button>
-    </div>
-  </section>
 </main>
+<section class="cabinet" aria-labelledby="name" hidden>
+  <div class="marquee"><button id="back" type="button" aria-label="Back to all games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Games</span></button><h2 id="name"></h2><button id="mute" type="button" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="yes" d="M16 8.500a5 5 0 0 1 0 7M18.500 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="no" d="M16 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <dl id="hud"></dl>
+  <div class="bezel"><div id="stage"></div><div id="overlay" hidden></div></div>
+  <div class="deck">
+    <div id="options"></div>
+    <div id="pad"></div>
+    <p id="hint"></p>
+    <button id="full" type="button" aria-pressed="false">Full screen</button>
+  </div>
+</section>
 <footer>
   <p>Scores and unfinished boards are saved in this browser only.</p>
   <button id="voices" class="plain" type="button">My voices</button>
@@ -46,37 +47,38 @@
   <button id="clear" class="plain" type="button">Clear saved data</button>
   <p>Made by Toukir</p>
 </footer>
-<script src="js/store.js?v=19"></script>
-<script src="js/car.js?v=19"></script>
-<script src="js/surface.js?v=19"></script>
-<script src="js/voices.js?v=19"></script>
-<script src="js/people.js?v=19"></script>
-<script src="js/room.js?v=19"></script>
-<script src="js/arena.js?v=19"></script>
-<script src="js/gyro.js?v=19"></script>
-<script src="js/icons.js?v=19"></script>
-<script src="js/tdm-sim.js?v=19"></script>
-<script src="js/land.js?v=19"></script>
-<script src="js/guns.js?v=19"></script>
-<script src="js/tdm-view.js?v=19"></script>
-<script src="js/tdm.js?v=19"></script>
-<script src="js/hide-maps.js?v=19"></script>
-<script src="js/hide-sim.js?v=19"></script>
-<script src="js/hide.js?v=19"></script>
-<script src="js/headball.js?v=19"></script>
-<script src="js/ludo-rules.js?v=19"></script>
-<script src="js/ludo-view.js?v=19"></script>
-<script src="js/ludo.js?v=19"></script>
-<script src="js/cubes-world.js?v=19"></script>
-<script src="js/cubes-life.js?v=19"></script>
-<script src="js/cubes-orders.js?v=19"></script>
-<script src="js/cubes-view.js?v=19"></script>
-<script src="js/cubes.js?v=19"></script>
-<script src="js/snake.js?v=19"></script>
-<script src="js/2048.js?v=19"></script>
-<script src="js/memory.js?v=19"></script>
-<script src="js/xo.js?v=19"></script>
-<script src="js/bricks.js?v=19"></script>
-<script src="js/app.js?v=19"></script>
+<script src="js/store.js?v=20"></script>
+<script src="js/car.js?v=20"></script>
+<script src="js/surface.js?v=20"></script>
+<script src="js/voices.js?v=20"></script>
+<script src="js/people.js?v=20"></script>
+<script src="js/room.js?v=20"></script>
+<script src="js/arena.js?v=20"></script>
+<script src="js/gyro.js?v=20"></script>
+<script src="js/icons.js?v=20"></script>
+<script src="js/tdm-sim.js?v=20"></script>
+<script src="js/land.js?v=20"></script>
+<script src="js/guns.js?v=20"></script>
+<script src="js/tdm-view.js?v=20"></script>
+<script src="js/tdm.js?v=20"></script>
+<script src="js/hide-maps.js?v=20"></script>
+<script src="js/hide-sim.js?v=20"></script>
+<script src="js/hide.js?v=20"></script>
+<script src="js/headball.js?v=20"></script>
+<script src="js/ludo-rules.js?v=20"></script>
+<script src="js/ludo-view.js?v=20"></script>
+<script src="js/ludo.js?v=20"></script>
+<script src="js/cubes-world.js?v=20"></script>
+<script src="js/cubes-life.js?v=20"></script>
+<script src="js/cubes-orders.js?v=20"></script>
+<script src="js/blockman.js?v=20"></script>
+<script src="js/cubes-view.js?v=20"></script>
+<script src="js/cubes.js?v=20"></script>
+<script src="js/snake.js?v=20"></script>
+<script src="js/2048.js?v=20"></script>
+<script src="js/memory.js?v=20"></script>
+<script src="js/xo.js?v=20"></script>
+<script src="js/bricks.js?v=20"></script>
+<script src="js/app.js?v=20"></script>
 </body>
 </html>

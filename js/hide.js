@@ -73,7 +73,7 @@ GAMES.push({
       }); return merge(L); })();
       const mats = { tin: Surfaces.mat('steel', { paint: true, metalness: .18 }), mud: Surfaces.mat('mud'), cream: Surfaces.mat('plaster'), shop: Surfaces.mat('concrete'), edge: Surfaces.mat('concrete'), wood: Surfaces.mat('wood') }, TINY = { tin: ['#b9c1c4', '#6f9482', '#a9785c'], mud: ['#ffffff'], cream: ['#ffffff'], shop: ['#fff0d2', '#dbe6ea', '#f6d6bd'], edge: ['#ddd3c2'] }; inner = Object.fromEntries(['mud', 'tile'].map(n => [n, Surfaces.mat(n, { vertexColors: false })])); let group = [];
       return view2 = {
-        thing, matThing, glass: new T.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: .4, depthWrite: false }),
+        thing, matThing, glass: Quality.mat({ color: '#bfe6ff', transparent: true, opacity: .4, depthWrite: false }),
         lay(m) {
           for (const o of group) { scene.remove(o); if (o.userData.own) o.geometry.dispose(); } group = []; const by = {}, bits = [], leaves = [], tufts = [], timber = [], P = (x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) => timber.push(piece(chamfer(w, h, d, .012), c, x, y, z, rx, ry, rz)), B = (x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) => bits.push(piece(rect(w, h, d), c, x, y, z, rx, ry, rz)), C = (x, y, z, a, b, h, c) => bits.push(piece(new T.CylinderGeometry(a, b, h, 18), c, x, y, z)), S = (x, y, z, r, c, sy = 1) => bits.push(piece(new T.SphereGeometry(r, 14, 10), c, x, y, z, 0, x, 0, 1, sy, 1));
           floor.material = S0(m.id === 'school' ? 'tile' : m.id === 'bazar' ? 'yard' : 'grass'); const GREEN = ['#f0ffe0', '#d2efb8', '#fdffd8'];

@@ -2,10 +2,10 @@
 // world(kit): draws another map in place of the container yard.
 function createTDMView(world) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
-  const renderer = new T.WebGLRenderer({ antialias: !Store.get('fast', false), powerPreference: 'high-performance' });
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  const fast = Store.get('fast', false); let ratio = fast ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 2);
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, !world && TDM.shown === 3 ? 420 : 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); Surfaces.sky(renderer, scene);
+  const renderer = new T.WebGLRenderer({ antialias: !Quality.fast, powerPreference: 'high-performance' });
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = Quality.low ? T.BasicShadowMap : Quality.fast ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  const fast = Quality.fast, low = Quality.low; let ratio = low ? Math.min(devicePixelRatio, .85) : fast ? Math.min(devicePixelRatio, 1.1) : Math.min(devicePixelRatio, 2);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, !world && TDM.shown === 3 ? 420 : 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); Surfaces.sky(renderer, scene); if (Quality.low && !world && TDM.shown === 3) { camera.far = 125; camera.updateProjectionMatrix(); scene.fog.near = 34; scene.fog.far = 112; scene.children.find(o => o.renderOrder === -1).scale.multiplyScalar(.5); }
   scene.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .12));
   const sun = new T.DirectionalLight('#ffe2bd', 4.3); sun.position.set(-26, 38, 22); sun.castShadow = true; sun.shadow.mapSize.setScalar(fast ? 1024 : phone ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 34, bottom: -34, near: 5, far: 110 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5; scene.add(sun);
@@ -89,7 +89,7 @@ function createTDMView(world) {
     const { m, root, fig } = q, B = fig.B, dx = s.x - q.lx, dz = s.z - q.lz, jump = Math.hypot(dx, dz) > 2, ease = (k, to, v) => q[k] += (to - q[k]) * Math.min(1, dt * v), T0 = performance.now() / 1000; q.lx = s.x; q.lz = s.z;
     if (dt > 0 && !jump) { const k = Math.min(1, dt * 12); q.vx += (dx / dt - q.vx) * k; q.vz += (dz / dt - q.vz) * k; if (!s.ground) q.vy = (s.y - q.ly) / dt; ease('spin', wrap(s.yaw - q.lyaw) / dt, 7); } else if (jump) { q.vx = q.vz = q.spin = 0; q.foot = s.yaw; }
     q.ly = s.y; q.lyaw = s.yaw; if (s.ground && !q.was) q.land = clamp(-q.vy / 6.5, 1); q.was = s.ground; q.land = Math.max(0, q.land - dt * 3.2); ease('dip', q.land, 20);
-    if (s.alive && q.fall) { q.fall = 0; q.lay = null; } if (!s.alive) { if (!q.fall) q.back = rnd() < .6 ? 1 : -1; q.fall = Math.min(3.4, q.fall + dt); } root.visible = !s.hide && q.fall < 3.2; q.shade.visible = root.visible && s.ground; q.shade.position.set(s.x, s.y + .012, s.z);
+    if (s.alive && q.fall) { q.fall = 0; q.lay = null; } if (!s.alive) { if (!q.fall) q.back = rnd() < .6 ? 1 : -1; q.fall = Math.min(3.4, q.fall + dt); } root.visible = !s.hide && q.fall < 3.2 && !(low && Math.hypot(s.x - camera.position.x, s.z - camera.position.z) > 115); q.shade.visible = root.visible && s.ground; q.shade.position.set(s.x, s.y + .012, s.z);
     if (s.friend && s.name !== q.name) { if (q.tag) scene.remove(q.tag); q.tag = tag(s.name, s.team); q.name = s.name; scene.add(q.tag); } if (q.tag) { q.tag.visible = !!s.friend && s.alive; q.tag.position.set(s.x, s.y + (s.prone ? .85 : s.crouch ? 1.6 : 2.12), s.z); }
     if (!root.visible) return;
     q.hot -= dt; q.ouch = Math.max(0, q.ouch - dt * 5); q.toss = Math.max(0, q.toss - dt / .6); q.lt = s.loading ? q.lt + dt : 0; q.kick = Math.max(0, q.kick - dt * 9);
@@ -166,12 +166,12 @@ function createTDMView(world) {
   };
   const fire2 = new T.Sprite(new T.SpriteMaterial({ map: flashMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); fire2.visible = false; scene.add(fire2); let bt = 1;
   const blast = (x, y, z) => { fire2.position.set(x, y + .6, z); fire2.visible = true; bt = 0; const p = V(x, y + .2, z); spray(p, 45, '#5a4c40', 9, 1); spray(p, 30, '#ffb04a', 11, .9); };
-  const balls = Array.from({ length: 12 }, () => { const m = new T.Mesh(new T.SphereGeometry(.075, 12, 10), new T.MeshStandardMaterial({ color: '#46542f', roughness: .5 })); m.visible = false; scene.add(m); return m; });
+  const balls = Array.from({ length: 12 }, () => { const m = new T.Mesh(new T.SphereGeometry(.075, 12, 10), Quality.mat({ color: '#46542f', roughness: .5 })); m.visible = false; scene.add(m); return m; });
 
   /* ---- first person: my own arms and weapon, drawn over the world ---- */
   const front = new T.Scene(), eyeCam = new T.PerspectiveCamera(56, 1, .012, 12), fsun = new T.DirectionalLight('#ffe2bd', 3.6), SIGHT = [.12, .118, .07, .115, .069], HOLD = [[.112, -.136, -.365], [.112, -.128, -.34], [.112, -.122, -.35], [.12, -.15, -.38], [.09, -.115, -.42]], EYE = 1.6;
-  front.environment = scene.environment; front.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .25), fsun, fsun.target, eyeCam); eyeCam.position.set(0, EYE, 0); let my = null, shown1 = null; const muzzle1 = V(0, 0, 0);
-  const shells = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.CylinderGeometry(.005, .005, .02, 8), new T.MeshStandardMaterial({ color: '#d8a83a', metalness: .9, roughness: .35 })); m.visible = false; front.add(m); return { m, v: V(0, 0, 0), t: 0 }; }); let si = 0;
+  front.environment = scene.environment; front.add(new T.HemisphereLight('#dfe9ff', '#8a7862', low ? 1.7 : .25), fsun, fsun.target, eyeCam); eyeCam.position.set(0, EYE, 0); let my = null, shown1 = null; const muzzle1 = V(0, 0, 0);
+  const shells = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.CylinderGeometry(.005, .005, .02, 8), Quality.mat({ color: '#d8a83a', metalness: .9, roughness: .35 })); m.visible = false; front.add(m); return { m, v: V(0, 0, 0), t: 0 }; }); let si = 0;
   const arms = who => { if (my?.who === who) return my; if (my) { my.fig.dispose(); front.remove(my.root); } const root = new T.Group(), fig = People.make(People.CAST.soldiers[who].id, TINT2[0]), gun = new T.Mesh(GUN[0], metal), flash = new T.Sprite(new T.SpriteMaterial({ map: flashMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); flash.visible = false; fig.curl('R', [.5, .95, 1, 1], .5); fig.curl('L', [.74, .78, .82, .86], .2); fig.B.Head.o.scale.setScalar(.001); root.add(fig.root, gun, flash); front.add(root); return my = { who, root, fig, gun, flash, kick: 0, fl: 0, up: 0, k: -1, ph: 0, lagX: 0, lagY: 0, yaw: 0, pitch: 0, go: 0, run: 0, skid: 0, dip: 0, vy: 0, lt: 0, toss: 0, side: 0 }; };
   // s: { who, gun, aim, loading, speed, side, run, ground, vy, yaw, pitch, slide }
   const first = (s, dt) => {
@@ -210,7 +210,7 @@ function createTDMView(world) {
       silk ||= (() => {                                      // a square canopy of nine cells with its lines
         const n = 9, L = [], half = 2.9, cols = ['#c8372d', '#f1ead9', '#1f7a4d']; for (let i = 0; i < n; i++) { const g = new T.CylinderGeometry(.36, .36, 2.3, 10, 1, false).rotateX(Math.PI / 2), p = g.attributes.position; for (let v = 0; v < p.count; v++) p.setY(v, p.getY(v) * (.75 - Math.abs(p.getZ(v)) * .22)); g.computeVertexNormals(); const a = (i / (n - 1) - .5) * 1.5; L.push(piece(g, cols[[0, 0, 1, 2, 2, 2, 1, 0, 0][i]], Math.sin(a) * half * 1.28, Math.cos(a) * half - half + 4.6, 0, 0, 0, -a)); }
         for (let i = 0; i < n; i += 2) for (const z of [-.95, .95]) { const a = (i / (n - 1) - .5) * 1.5, A = V(Math.sin(a) * half * 1.28, Math.cos(a) * half - half + 4.45, z), E = V(Math.sign(a) * .2, 1.55, 0), d = A.clone().sub(E), g = new T.CylinderGeometry(.008, .008, d.length(), 4).applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); const m = A.add(E).multiplyScalar(.5); L.push(piece(g, '#d8d4c8', m.x, m.y, m.z)); } return merge(L);
-      })(); const g = new T.Mesh(silk, new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide })); scene.add(g); c = { g, out: 0 }; chutes.set(s.id, c);
+      })(); const g = new T.Mesh(silk, Quality.mat({ vertexColors: true, roughness: .8, side: T.DoubleSide })); scene.add(g); c = { g, out: 0 }; chutes.set(s.id, c);
     }
     c.seen = true; c.g.position.set(s.x, s.y, s.z); const t = performance.now() / 1000 + s.id; c.g.rotation.set(Math.sin(t * 1.3) * .05, s.yaw, Math.sin(t) * .07);
   };
@@ -225,7 +225,7 @@ function createTDMView(world) {
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {
       Surfaces.wind.value = performance.now() / 1000; if (!world && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
-      const least = fast ? .8 : phone ? 1.4 : 1; if (dt > .03) slow++; else slow = Math.max(0, slow - .5); if (slow > 90 && ratio > least + .02) { ratio = Math.max(least, ratio * .88); slow = 0; size(W, H); }
+      const least = low ? .55 : fast ? .75 : phone ? 1.2 : 1; if (dt > .03) slow++; else slow = Math.max(0, slow - .5); if (slow > 45) { slow = 0; if (ratio > least + .02) { ratio = Math.max(least, ratio * .85); size(W, H); } else Quality.tooSlow(); }
       for (const q of men.values()) q.seen = false; for (const s of list) { pose(s, dt); if (s.chute || chutes.size) canopy(s, dt); } if (!list.length) { for (const c of chutes.values()) scene.remove(c.g); chutes.clear(); } for (const [id, q] of men) if (!q.seen) { drop(q); men.delete(id); }
       balls.forEach((b, i) => { const n = nades[i]; b.visible = !!n; if (n) b.position.set(n[1], n[2], n[3]); });
       for (let i = live.length - 1; i >= 0; i--) { const m = live[i], u = m.userData; u.t += dt * 190; if (u.t > u.l) { m.visible = false; live.splice(i, 1); continue; } const len = Math.min(5, u.l - u.t); m.scale.set(1, 1, Math.max(.01, len)); dirv.copy(u.b).sub(u.a).normalize(); m.position.copy(u.a).addScaledVector(dirv, u.t + len / 2); m.quaternion.setFromUnitVectors(V(0, 0, 1), dirv); }
