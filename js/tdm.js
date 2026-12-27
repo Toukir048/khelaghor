@@ -55,16 +55,17 @@ GAMES.push({
     /* ---- network: the room creator hosts, everyone else connects to them ---- */
     const online = () => window.Peer ? Promise.resolve() : script('js/vendor/peerjs.min.js');
     const peerOptions = () => ({ debug: 0, ...(window.KHELAGHOR_PEER || {}) });
-    const shut = () => { const p = peer; peer = null; links = []; hostLink = null; isHost = false; sim = null; seen = -1; roster = []; p?.destroy(); clock?.(); clock = null; close3d(); };
+    const talk = p => Talk.start({ peer: p, me: () => me, list: () => roster, teams: () => mode === 0 }), addr = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 80);
+    const shut = () => { Talk.stop(); const p = peer; peer = null; links = []; hostLink = null; isHost = false; sim = null; seen = -1; roster = []; p?.destroy(); clock?.(); clock = null; close3d(); };
     const leave = msg => { shut(); code = ''; Cloud.at(null); menu(typeof msg === 'string' ? msg : ''); };
     const send = (l, m) => { if (l?.open) try { l.send(m); } catch { /* closing */ } };
     const all = m => { m.q = ++seq; for (const l of links) send(l, m); };
-    const sendLobby = () => all({ t: 'l', r: roster.map(p => [p.id, p.name, p.team]), bots, m: mode, mp: mapN });
+    const sendLobby = () => all({ t: 'l', r: roster.map(p => [p.id, p.name, p.team, p.pr]), bots, m: mode, mp: mapN }) || Talk.update();
     const create = async (tries = 0) => {
       shut(); waiting('Opening room'); const mine = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
       try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
       if (phase !== 'wait') return; const p = peer = new Peer(PREFIX + mine, peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('The room server did not answer. Try again.'); }, 15000);
-      p.on('open', () => { if (peer !== p || isHost) return; clearTimeout(limit); code = mine; Cloud.at(mine); isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun, who }]; startClock(); lobby(); });
+      p.on('open', () => { if (peer !== p || isHost) return; clearTimeout(limit); code = mine; Cloud.at(mine); isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun, who, pr: addr(p.id) }]; talk(p); startClock(); lobby(); });
       p.on('connection', l => { if (peer === p) welcome(l); });
       p.on('disconnected', () => { if (peer === p && !p.destroyed) setTimeout(() => { if (peer === p && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
       p.on('error', e => { if (peer !== p) return; clearTimeout(limit); if (e.type === 'unavailable-id' && phase === 'wait' && tries < 4) return create(tries + 1); if (phase === 'wait') leave('Could not open a room. Check your internet and try again.'); });
@@ -74,7 +75,7 @@ GAMES.push({
         if (!isHost || !m || typeof m !== 'object') return; l.heard = performance.now();
         if (m.t === 'hi' && l.pid === undefined) {
           const id = [1, 2, 3].find(i => !roster.some(p => p.id === i)), no = phase !== 'lobby' ? 'The match has already started.' : id === undefined ? 'This room is full.' : ''; if (no) { send(l, { t: 'no', why: no }); setTimeout(() => l.close(), 1500); return; }
-          l.pid = id; links.push(l); const n = roster.filter(p => p.team === 0).length; roster.push({ id, name: cleanName(m.name), team: n > roster.length - n ? 1 : 0, gun: 0, who: Math.max(0, Math.min(3, num(m.who) | 0)) }); roster.sort((a, b) => a.id - b.id); send(l, { t: 'ok', id }); sendLobby(); api.sound('point'); lobby();
+          l.pid = id; links.push(l); const n = roster.filter(p => p.team === 0).length; roster.push({ id, pr: addr(l.peer), name: cleanName(m.name), team: n > roster.length - n ? 1 : 0, gun: 0, who: Math.max(0, Math.min(3, num(m.who) | 0)) }); roster.sort((a, b) => a.id - b.id); send(l, { t: 'ok', id }); sendLobby(); api.sound('point'); lobby();
         } else if (l.pid === undefined) return;
         else if (m.t === 'team' && phase === 'lobby') { swap(l.pid, m.team === 1); lobby(); sendLobby(); }
         else if (m.t === 'i') {
@@ -84,7 +85,7 @@ GAMES.push({
       });
       l.on('close', () => drop(l)); l.on('error', () => drop(l));
     };
-    const drop = l => { if (!links.includes(l)) return; links = links.filter(q => q !== l); try { l.close(); } catch { /* gone */ } roster = roster.filter(p => p.id !== l.pid); sim?.leave(l.pid, bots); if (phase === 'lobby') { lobby(); sendLobby(); } };
+    const drop = l => { if (!links.includes(l)) return; links = links.filter(q => q !== l); try { l.close(); } catch { /* gone */ } roster = roster.filter(p => p.id !== l.pid); Talk.update(); sim?.leave(l.pid, bots); if (phase === 'lobby') { lobby(); sendLobby(); } };
     const join = async c5 => {
       shut(); waiting('Joining ' + c5); try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
       if (phase !== 'wait') return; const p = peer = new Peer(peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('Could not reach that room. Try another network, such as Wi-Fi.'); }, 20000);
@@ -94,9 +95,9 @@ GAMES.push({
         l.on('data', m => {
           if (peer !== p || !m || typeof m !== 'object') return; heard = performance.now();
           if (m.t === 'no') { clearTimeout(limit); return leave(m.why === 'This room is full.' ? m.why : 'The match has already started.'); }
-          if (m.t === 'ok') { clearTimeout(limit); me = Number(m.id); code = c5; Cloud.at(c5); startClock(); return; }
+          if (m.t === 'ok') { clearTimeout(limit); me = Number(m.id); code = c5; Cloud.at(c5); talk(p); startClock(); return; }
           if (!(m.q > seen)) return; seen = m.q;             // messages can arrive out of order
-          if (m.t === 'l' && Array.isArray(m.r)) { const next = m.r.slice(0, 4).map(r => ({ id: Number(r[0]), name: cleanName(r[1]), team: r[2] ? 1 : 0 })), rule = [mode, mapN].join(), was = (mode = Math.max(0, Math.min(2, num(m.m) | 0)), mapN = Math.max(0, Math.min(3, num(m.mp) | 0)), rule === [mode, mapN].join()), same = was && phase === 'lobby' && bots === !!m.bots && JSON.stringify(next) === JSON.stringify(roster); roster = next; bots = !!m.bots; if (!same) { close3d(); lobby(); } }
+          if (m.t === 'l' && Array.isArray(m.r)) { const next = m.r.slice(0, 4).map(r => ({ id: Number(r[0]), name: cleanName(r[1]), team: r[2] ? 1 : 0, pr: addr(r[3]) })), rule = [mode, mapN].join(), was = (mode = Math.max(0, Math.min(2, num(m.m) | 0)), mapN = Math.max(0, Math.min(3, num(m.mp) | 0)), rule === [mode, mapN].join()), same = was && phase === 'lobby' && bots === !!m.bots && JSON.stringify(next) === JSON.stringify(roster); roster = next; bots = !!m.bots; Talk.update(); if (!same) { close3d(); lobby(); } }
           else if (m.t === 's' && Array.isArray(m.p) && Array.isArray(m.e) && Array.isArray(m.n) && Array.isArray(m.sc)) receive(m);
         });
         const gone = () => { if (peer === p && phase !== 'menu') leave('The host left the room.'); }; l.on('close', gone); l.on('error', gone);

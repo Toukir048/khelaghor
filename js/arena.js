@@ -36,7 +36,7 @@ const Arena = {
     a.by = (x, y) => a.turned ? [y, -x] : [x, y];            // same for a movement
     el.addEventListener('pointerdown', e => { if (e.target.closest?.('.pad') && Store.get('buzz', true)) try { navigator.vibrate?.(9); } catch { /* no motor */ } }, true);
     put(); if (a.turned) { el.style.opacity = 0; const from = performance.now(), wait = setInterval(() => { if (!a.turned || performance.now() - from > 800) { clearInterval(wait); el.style.opacity = ''; } }, 60); }   // no sideways flash before the phone has turned
-    Arena.hold(); let wasFull = false; const back = () => { if (document.fullscreenElement) wasFull = true; else if (wasFull && Arena.touch) { wasFull = false; Arena.hold(); } };   // full screen was swiped away: the next touch brings it back
+    Talk.stage(el); Arena.hold(); let wasFull = false; const back = () => { if (document.fullscreenElement) wasFull = true; else if (wasFull && Arena.touch) { wasFull = false; Arena.hold(); } };   // full screen was swiped away: the next touch brings it back
     el.addEventListener('pointerup', back); addEventListener('resize', fit); addEventListener('orientationchange', fit); late = setInterval(fit, 500);
     a.close = () => { clearInterval(late); clearTimeout(waiting); removeEventListener('resize', fit); removeEventListener('orientationchange', fit); el.remove(); document.body.classList.remove('inplay'); Arena.free(); };
     return a;
