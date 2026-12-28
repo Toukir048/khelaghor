@@ -7,7 +7,7 @@
 <meta name="description" content="Delete your SquadPlay account and everything saved with it.">
 <link rel="canonical" href="https://toukir048.github.io/squadplay/delete-account.html">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="legal.css?v=48">
+<link rel="stylesheet" href="legal.css?v=49">
 </head>
 <body>
 <main>
@@ -20,7 +20,7 @@
 <section><h2>Forgot the password?</h2><p>Log out of the game, choose Log in, Forgot password, and use your rescue code to set a new one. Then come back here. If you have lost the code too, write your player name to the contact email on the app's store page.</p></section>
 
 </main>
-<script src="js/cloud-config.js?v=48"></script>
+<script src="js/cloud-config.js?v=49"></script>
 <script>
 const $ = id => document.getElementById(id), call = async (fn, a) => { const r = await fetch(CLOUD.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CLOUD.key }, body: JSON.stringify(a) }); if (!r.ok) throw 0; return r.json(); }; let sure = false;
 $('f').oninput = () => { sure = false; $('b').textContent = 'Delete my account'; };

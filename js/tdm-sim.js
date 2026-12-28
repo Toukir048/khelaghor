@@ -109,9 +109,9 @@ const TDM = (() => {
   function move(p, i, dt) {                                 // rad, tall and fast let a player be another size or speed
     const rad = p.rad || RAD0;
     const low = +i.c || 0; if (low || !p.crouch && !p.prone || !near(p.x, p.z).some(b => p.x > b.x0 - .3 && p.x < b.x1 + .3 && p.z > b.z0 - .3 && p.z < b.z1 + .3 && b.y0 > p.y + .5 && b.y0 < p.y + TALL)) { p.crouch = low === 1; p.prone = low === 2; }
-    const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, real = i.run !== undefined, run = p.run = !!i.run && fy > .6 && !low && !p.crouch && !p.prone && !i.ads && !i.f,   // games that send run get sprinting and slower side and back steps
-      s = (p.fast || 1) * (p.prone ? 1.15 : p.crouch ? 2.5 : i.ads ? 2.8 : !real ? 4.7 + .9 * Math.max(0, Math.min(1, fy * 1.4)) : run ? 6.5 : fy > .5 ? 5 : fy < -.5 ? 3.7 : 4.4), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
-    const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? real ? 8.5 : 9.5 : 3)), v = Math.hypot(p.vx, p.vz);
+    const l = Math.max(1, Math.hypot(i.x, i.y)), fx = i.x / l, fy = i.y / l, real = i.run !== undefined, free = real && !i.fp && !i.ads && !i.f, run = p.run = !!i.run && fy > (free ? .3 : .6) && !low && !p.crouch && !p.prone && !i.ads && !i.f,   // games that send run get sprinting and slower side and back steps
+      s = (p.fast || 1) * (p.prone ? 1.15 : p.crouch ? 2.5 : i.ads ? 2.8 : !real ? 4.7 + .9 * Math.max(0, Math.min(1, fy * 1.4)) : (free ? 4.8 : fy > .5 ? 4.8 : fy < -.5 ? 3.6 : 4.3) + 1.8 * (p.dash = Math.max(0, Math.min(1, (p.dash || 0) + dt * (run ? 2.8 : -5))))), sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
+    const wx = (cos * fx - sin * fy) * s, wz = (-sin * fx - cos * fy) * s, k = Math.min(1, dt * (p.ground ? real ? fx || fy ? 7.5 : 11 : 9.5 : 3)), v = Math.hypot(p.vx, p.vz);
     if (real) {                                             // crouching at a run is a slide; a jump out of it keeps the speed
       p.rest = (p.rest || 0) - dt; if (p.ground) { if (low === 1 && p.lc !== 1 && v > 4.2 && p.rest <= 0) { const b = Math.max(v, 9.6) / v; p.vx *= b; p.vz *= b; p.slide = .8; p.rest = 1.25; } p.lc = low; }
       if (p.slide > 0) { p.slide -= dt; if (!p.crouch || v < 3) p.slide = 0; }
@@ -158,15 +158,16 @@ const TDM = (() => {
   map(0);
 
   /* ---- match: people = [{ id, team, gun, who, bot }] ---- */
-  function create(people, level = 'Normal', { mode = 0, goal = mode === 1 ? SOLO : GOAL } = {}) {
-    const rand = Math.random, skill = LEVELS[level] || LEVELS.Normal, g = { mode, time: 0, left: mode === 2 ? HX > 90 ? 330 : HX > 40 ? 220 : 170 : LENGTH, score: [0, 0], over: false, win: -1, nades: [], events: [], players: [], loot: [] };
+  function create(people, level = 'Normal', { mode = 0, goal = mode === 1 ? SOLO : GOAL, warm = 0 } = {}) {
+    const rand = Math.random, skill = LEVELS[level] || LEVELS.Normal, g = { mode, warm, time: 0, left: mode === 2 ? HX > 90 ? 330 : HX > 40 ? 220 : 170 : LENGTH, score: [0, 0], over: false, win: -1, nades: [], events: [], players: [], loot: [] };
     let ev = 0; const hist = [], emit = (...e) => g.events.push([++ev, ...e].concat()) && (g.events[g.events.length - 1].at = g.time);
     const spawn = p => {
       const s = p.team ? 1 : -1, foes = g.players.filter(q => q.alive && q.team !== p.team), mates = g.players.filter(q => q.alive && q !== p);
       const spots = mode ? Array.from({ length: HX > 90 ? 40 : 22 }, () => { const [x, z] = mid(FREE[Math.floor(rand() * FREE.length)]); return { x, z, n: 0 }; }) : [-10, -6, -2, 2, 6, 10].map(z => ({ x: s * (HX - 2 - Math.abs(z) % 4 * .3), z, n: 0 }));
       for (const t of spots) t.n = Math.min(mode ? 45 : 30, ...foes.map(q => Math.hypot(q.x - t.x, q.z - t.z))) - (mates.some(q => Math.hypot(q.x - t.x, q.z - t.z) < 1.5) ? 40 : 0) + rand() * 4;
-      const t = spots.sort((a, b) => b.n - a.n)[0];
+      let t = spots.sort((a, b) => b.n - a.n)[0]; if (g.warm > 0) { const all = FREE.map(mid).filter(([x, z]) => Math.hypot(x, z) < 8 && !BOXES.some(b => b.y1 > 1.8 && x > b.x0 - .6 && x < b.x1 + .6 && z > b.z0 - .6 && z < b.z1 + .6) && ray([x, .5, z], [0, 1, 0], 12) > 11 && g.players.every(q => q === p || !q.alive || Math.hypot(q.x - x, q.z - z) > 1.3)), c = all[Math.floor(rand() * all.length)]; if (c) t = { x: c[0], z: c[1] }; }   // the lobby: all of them together in the middle
       Object.assign(p, { x: t.x, y: 0, z: t.z, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, prone: false, run: false, slide: 0, rest: 0, lc: 0, yaw: mode ? Array.from({ length: 12 }, (_, n) => n * Math.PI / 6).map(a => [ray([t.x, 1.5, t.z], dirOf(a, 0), 25) + rand() * 3, a]).sort((a, b) => b[0] - a[0])[0][1] : p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, alive: true, slot: 0, main: mode === 2 ? -1 : p.want, armor: 0, clip: {}, mag: [mode === 2 ? 0 : GUNS[p.want].mag, GUNS[4].mag], cd: 0, load: 0, wait: 0, shield: mode === 2 ? 5 : 2, nades: mode === 2 ? 1 : 2, hurt: -9, life: (p.life || 0) + 1 }); if (mode === 2 && HX > 90) Object.assign(p, { y: DROP + rand() * 5, ground: false, chute: true });
+      if (g.warm > 0) { p.yaw = Math.atan2(t.x, t.z); if (p.in) p.in.yaw = p.yaw; }
       p.in.yaw = p.yaw; p.in.pitch = 0; p.ai = { path: [], think: rand(), see: 0, foe: null, miss: 0, missP: 0, strafe: 1, burst: 0, nade: 4 + rand() * 8 };
     };
     const neat = n => Math.max(0, Math.min(3, Math.floor(n) || 0));
@@ -182,7 +183,7 @@ const TDM = (() => {
     };
     const finish = () => { g.over = true; if (mode) { const o = [...g.players].sort((a, b) => mode === 2 ? b.alive - a.alive || b.hp - a.hp || a.place - b.place : b.kills - a.kills || a.deaths - b.deaths); if (mode === 2) o.filter(p => p.alive).forEach((p, i) => { p.place = i + 1; }); g.win = o[0] ? o[0].id : -1; return; } g.win = g.score[0] === g.score[1] ? -1 : g.score[0] > g.score[1] ? 0 : 1; };
     const hurt = (v, n, by, gun, head) => {
-      if (!v.alive || v.shield > 0 || g.over || by && by.team === v.team && by !== v) return; const soak = Math.min(v.armor, n * .6); v.armor -= soak; v.hp -= n - soak; v.hurt = g.time; if (v.bot && by && !v.ai.foe) { v.ai.foe = by; v.ai.see = 0; }
+      if (!v.alive || v.shield > 0 || g.warm > 0 || g.over || by && by.team === v.team && by !== v) return; const soak = Math.min(v.armor, n * .6); v.armor -= soak; v.hp -= n - soak; v.hurt = g.time; if (v.bot && by && !v.ai.foe) { v.ai.foe = by; v.ai.see = 0; }
       emit('h', by ? by.id : -1, v.id, Math.round(n), head ? 1 : 0); if (v.hp <= 0) kill(v, by, gun, head);
     };
     const shoot = p => {
@@ -222,7 +223,7 @@ const TDM = (() => {
       const sees = q => clearLine(e, [q.x, q.y + height(q) - .3, q.z]);
       if (a.think <= 0) {
         a.think = .25 + rand() * .15;
-        const near = g.players.filter(q => q.alive && q.team !== p.team && !(q.shield > 0)).map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((m, n) => m.d - n.d);
+        const near = g.warm > 0 ? [] : g.players.filter(q => q.alive && q.team !== p.team && !(q.shield > 0)).map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((m, n) => m.d - n.d);
         const ahead = q => { const w = Math.atan2(-(q.x - p.x), -(q.z - p.z)); return Math.cos(w - p.yaw) > .1; };
         const f = near.find(({ q, d }) => (mode !== 2 || d < (p.main < 0 ? 8 : 19) && g.time > (HX > 90 && !q.bot && a.foe !== q ? 24 : 8) && (!q.bot || g.time > 20 + (p.id * 7 + q.id * 7) % 11 * 9)) && (d < 5 || ahead(q) || a.foe === q) && sees(q));
         if (f) { if (a.foe !== f.q) { a.foe = f.q; a.see = 0; } a.lost = 0; } else { a.lost = (a.lost || 0) + .3; if (a.lost > 1.2) a.foe = null; }
@@ -248,9 +249,9 @@ const TDM = (() => {
       a.t = (a.t || 0) + dt; if (a.t > 1) { if (Math.hypot(p.x - a.px, p.z - a.pz) < .4 && !f) { a.path = []; i.j++; } a.t = 0; a.px = p.x; a.pz = p.z; }
       const turn = Math.atan2(Math.sin(yaw - i.yaw), Math.cos(yaw - i.yaw)), m = skill.turn * dt; i.yaw += Math.abs(turn) < m ? turn : Math.sign(turn) * m + turn * Math.min(1, dt * 3); i.pitch += (pitch - i.pitch) * Math.min(1, dt * 9);
     };
-    g.leave = (id, fill) => { const p = g.players.find(q => q.id === id); if (!p) return; if (fill) { p.bot = true; p.in.j = p.j; } else { g.players = g.players.filter(q => q !== p); if (mode === 2 && !g.over && left() < 2) finish(); } };
+    g.leave = (id, fill) => { const p = g.players.find(q => q.id === id); if (!p) return; if (fill) { p.bot = true; p.in.j = p.j; } else { g.players = g.players.filter(q => q !== p); if (mode === 2 && !g.over && left() < 2) finish(); const one = new Set(g.players.map(q => q.team)); if (!mode && !g.over && one.size === 1) { finish(); g.win = [...one][0]; } } };
     g.step = dt => {
-      if (g.over) return; g.time += dt; g.left -= dt; if (g.left <= 0) { g.left = 0; finish(); return; }
+      if (g.over) return; g.time += dt; if (g.warm > 0) { g.warm -= dt; if (g.warm <= 0) { g.warm = 0; g.nades = []; for (const p of g.players) p.alive = false; g.players.forEach(spawn); } } else g.left -= dt; if (g.left <= 0) { g.left = 0; finish(); return; }
       for (const p of g.players) {
         if (!p.alive) { if (mode === 2) continue; p.wait -= dt; if (p.wait <= 0) spawn(p); continue; }
         if (mode === 2 && Math.hypot(p.x, p.z) > zone(g.time)) { p.hurt = g.time; p.burn = (p.burn || 0) + dt; if (p.burn > .5) { p.burn = 0; p.hp -= g.time > 80 ? 7 : 4; if (p.hp <= 0) { kill(p, null, 6, false); if (g.over) return; continue; } emit('h', -1, p.id, 4, 0); } }
@@ -275,7 +276,7 @@ const TDM = (() => {
     };
     const r2 = n => Math.round(n * 100) / 100, r3 = n => Math.round(n * 1000) / 1000;
     g.snapshot = () => ({
-      t: 's', T: r3(g.time), left: Math.ceil(g.left), sc: g.score, over: g.over ? 1 : 0, win: g.win, m: mode, mp: shown,
+      t: 's', T: r3(g.time), left: Math.ceil(g.left), w: Math.ceil(g.warm), sc: g.score, over: g.over ? 1 : 0, win: g.win, m: mode, mp: shown,
       p: g.players.map(p => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), Math.max(0, Math.ceil(p.hp)), gunOf(p), p.mag[gunOf(p) === 4 ? 1 : 0], (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (p.ads ? 4 : 0) | (p.shield > 0 ? 8 : 0) | (p.ground ? 16 : 0) | (p.load > 0 ? 32 : 0) | (p.prone ? 64 : 0) | (p.run ? 128 : 0) | (p.slide > 0 && p.ground ? 256 : 0) | (p.chute ? 512 : 0), p.kills, p.deaths, r2(Math.max(0, p.wait)), p.nades, p.life, p.who, p.place, p.main, Math.ceil(p.armor)]),
       n: g.nades.map(n => [n.id, r2(n.x), r2(n.y), r2(n.z)]), e: g.events, l: g.loot.map(l => [l.id, l.x, l.z, l.k])
     });

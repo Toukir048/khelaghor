@@ -1,6 +1,6 @@
 // The list of games. The code of a game is fetched when the game is opened, so the first page stays light.
 const CATALOG = (() => {
-  const people = ['surface', 'people', 'icons', 'guns'], battle = [...people, 'gyro', 'tdm-sim', 'land', 'tdm-view'], won = k => () => `${Store.get(k, {}).w || 0} won`, best = k => () => `Best ${Store.get(k, 0)}`;
+  const people = ['squad', 'surface', 'people', 'icons', 'guns'], battle = [...people, 'gyro', 'tdm-sim', 'land', 'tdm-view'], won = k => () => `${Store.get(k, {}).w || 0} won`, best = k => () => `Best ${Store.get(k, 0)}`;
   return [
     { id: 'tdm', name: 'Fire Circle', art: 'c-tdm.webp', pads: true, files: [...battle, 'engine', 'tdm'], score: () => `${Store.get('tdm.stats', {}).k || 0} kills` },
     { id: 'cubes', name: 'Block Island', art: 'c-cubes.webp', pads: true, files: [...people, 'cubes-world', 'cubes-life', 'cubes-dragon', 'cubes-orders', 'blockman', 'cubes-view', 'cubes'], score: () => `${Store.get('cubes.stats', {}).b || 0} built` },

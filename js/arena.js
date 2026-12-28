@@ -1,6 +1,6 @@
 // A landscape, full-window stage for the 3D games. The phone is asked to hold the picture sideways; where it can not, the stage itself is turned.
 const Arena = {
-  touch: matchMedia('(pointer:coarse)').matches, held: 0,
+  touch: matchMedia('(pointer:coarse)').matches, held: 0, keep: false,
   // Full screen and a still picture: first either landscape side, then only the side that is in use, so tilting the phone never turns the game.
   async hold() {
     const n = ++Arena.held; if (window.SquadPhone?.turn) { SquadPhone.turn('side'); return; } if (!Arena.touch) return;
@@ -10,7 +10,7 @@ const Arena = {
       setTimeout(() => { const t = screen.orientation?.type; if (n === Arena.held && t?.startsWith('landscape')) screen.orientation.lock(t).catch(() => {}); }, 900);
     } catch { /* iPhone: the turned stage does the job */ }
   },
-  free() { Arena.held++; if (window.SquadPhone?.turn) SquadPhone.turn('home'); else try { screen.orientation?.unlock?.(); } catch { /* not locked */ } },
+  free() { if (Arena.keep) return; Arena.held++; if (window.SquadPhone?.turn) SquadPhone.turn('home'); else try { screen.orientation?.unlock?.(); } catch { /* not locked */ } },
   open(canvas, onSize) {
     const el = document.createElement('div'); el.className = 'arena' + (Arena.touch ? ' touch' : ''); el.append(canvas); document.body.append(el); document.body.classList.add('inplay');
     const a = { el, turned: false, w: 0, h: 0 }, size = () => [document.documentElement.clientWidth, window.innerHeight], typing = () => !!document.activeElement?.matches?.('.arena input');

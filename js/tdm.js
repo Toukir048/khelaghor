@@ -10,45 +10,40 @@ GAMES.push({
     let loadText = 'Loading players';
     let peer = null, links = [], hostLink = null, isHost = false, me = 0, code = '', phase = 'menu';       // menu, wait, lobby, play, over
     let roster = [], bots = true, sim = null, seq = 0, seen = -1, clock = null, lastNet = 0, simT = 0, heard = 0, dead = false;
-    let name = String(Store.get('tdm.name', '')).slice(0, 12), gun = Math.max(0, Math.min(3, Store.get('tdm.gun', 0) | 0)), level = Store.get('tdm.level', 'Normal'); if (!TDM.LEVELS[level]) level = 'Normal';
-    let mode = 0, mapN = Math.max(0, Math.min(2, Store.get('tdm.place', 2) | 0)), fpv = Store.get('tdm.fp', true) !== false, watching = false, target = -1, streak = 0, dealt = [0, 0], slid = false;
-    let view = null, raf = 0, last = 0, who = Math.max(0, Math.min(3, Store.get('tdm.who', 0) | 0)), picked = false, stage = null;
+    let name = String(Store.get('tdm.name', '') || Squad.name).slice(0, 12), gun = Math.max(0, Math.min(3, Store.get('tdm.gun', 0) | 0)), level = Store.get('tdm.level', 'Normal'); if (!TDM.LEVELS[level]) level = 'Normal';
+    let mode = 0, mapN = Math.max(0, Math.min(2, Store.get('tdm.place', 2) | 0)), fpv = Store.get('tdm.fp', false) === true, watching = false, target = -1, streak = 0, dealt = [0, 0], slid = false;
+    let view = null, raf = 0, last = 0, who = Math.max(0, Math.min(3, Store.get('tdm.who', 0) | 0)), stage = null;
     const CAST = People.CAST.soldiers, sexOf = p => CAST[p?.[16] ?? who]?.sex || 'm';
     const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{M}\p{N} _.-]/gu, '').trim().slice(0, 12) || 'Player';
     const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
     const num = v => Number.isFinite(v) ? v : 0;
 
     /* ---- menu and lobby ---- */
-    const show = (...kids) => { panel.hidden = !kids.length; panel.replaceChildren(...kids); };
+    const show = (...kids) => { panel.className = 'lobby'; panel.hidden = !kids.length; panel.replaceChildren(...kids); };
     const stats = () => { const s = Store.get('tdm.stats', {}); api.hud([['Kills', s.k || 0], ['Wins', s.w || 0], ['Matches', s.n || 0], ['Best kills', s.b || 0]]); };
     const setGun = i => { gun = i; Store.set('tdm.gun', i); choices(); };
     const solo = s => (s?.m || 0) > 0, tint = (s, p) => !p ? 1 : solo(s) ? p[0] === me ? 0 : 1 : p[1], won = s => !!mine && s.win === (solo(s) ? me : mine[1]);
     const setView = v => { fpv = v; Store.set('tdm.fp', v); shell?.classList.toggle('fp', v); dist = 2.3; if (v && ctl.low === 2) ctl.low = 0; };
-    const setRule = () => { Store.set('tdm.place', mapN); choices(); if (phase === 'lobby') { lobby(); sendLobby(); } else if (phase === 'menu' && picked) { const f = document.getElementById('tdm-name'); if (f) name = f.value.slice(0, 12); menu(); } if (phase === 'menu') remap(mapN); };
+    const setRule = () => { Store.set('tdm.place', mapN); choices(); if (phase === 'lobby') { lobby(); sendLobby(); } else if (phase === 'menu') { const f = document.getElementById('tdm-name'); if (f) name = f.value.slice(0, 12); menu(); } if (phase === 'menu') remap(mapN); };
     const choices = () => { const lead = phase === 'menu' || isHost, K = Object.keys(TDM.LEVELS); api.options([...(lead ? [{ label: 'Map', step: TDM.MAPS, at: mapN, set(i) { mapN = i; setRule(); } }] : []), ...TDM.GUNS.slice(0, 4).map((g, i) => ({ in: 'Weapon', label: g.name, on: i === gun, run: () => setGun(i) })), ...[['1st', true], ['3rd', false]].map(([label, v]) => ({ in: 'View', label, on: fpv === v, run() { setView(v); choices(); } })), ...(lead ? [{ label: 'Bots', step: K, at: K.indexOf(level), set(i) { level = K[i]; Store.set('tdm.level', level); choices(); } }] : []), ...(touch ? [{ label: 'Gyroscope', step: Gyro.MODES, at: Gyro.mode, async set(i) { await gyroMode(i); choices(); } }, { label: 'Arrange buttons', run: editAlone }] : [])]); };
-    const pick = () => {                                     // first screen: choose who you play as
-      phase = 'menu'; stats(); choices(); panel.classList.add('pick');
-      const row = el('div', { className: 'cast' }, ...CAST.map((p, i) => { const b = btn(p.name, () => { who = i; Store.set('tdm.who', i); for (const q of row.children) q.setAttribute('aria-pressed', q === b); People.say(api.audio(), p.sex, 'start', { rank: 3, gap: 0 }); }); b.setAttribute('aria-pressed', i === who); return b; }));
-      show(el('strong', { textContent: 'Choose your player' }), el('p', { className: 'note', textContent: loadText }), el('span', { className: 'gap' }), row, btn('Next', () => { picked = true; menu(); }, 'main'));
-    };
+    const cast = () => { const row = el('div', { className: 'sqcast' }, ...CAST.map((p, i) => { const b = btn(p.name, () => { who = i; Store.set('tdm.who', i); for (const q of row.children) q.setAttribute('aria-pressed', q === b); People.say(api.audio(), p.sex, 'start', { rank: 3, gap: 0 }); }); b.setAttribute('aria-pressed', i === who); return b; })); return [el('small', { className: 'sqlab', textContent: 'Your player' }), row]; };
+    const mapCard = on => Squad.card({ names: TDM.MAPS.slice(0, 3), at: mapN, pics: ['tdm0', 'tdm1', 'tdm2'], sub: `Teams, first to ${TDM.GOAL}`, set: on ? i => { mapN = i; setRule(); } : null });
     const menu = (msg = '') => {
-      if (!picked && !msg) return pick(); panel.classList.remove('pick'); phase = 'menu'; stats(); choices();
-      const who = el('input', { id: 'tdm-name', maxLength: 12, value: name, placeholder: 'Your name', autocomplete: 'off' }), room = el('input', { id: 'tdm-code', maxLength: 5, placeholder: 'Room code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: invited, className: 'code' }), note = el('p', { className: 'note', textContent: msg }); note.setAttribute('role', 'status');
+      phase = 'menu'; stats(); choices();
+      const who1 = el('input', { id: 'tdm-name', maxLength: 12, value: name, placeholder: 'Your name', autocomplete: 'off' }), room = el('input', { id: 'tdm-code', maxLength: 5, placeholder: 'Room code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: invited, className: 'code' }), note = el('p', { className: 'note', textContent: msg || loadText }); note.setAttribute('role', 'status');
       room.oninput = () => { room.value = room.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-      const keep = () => { name = cleanName(who.value); Store.set('tdm.name', name); }, go = () => { keep(); if (room.value.length !== 5) { note.textContent = 'The code has 5 letters.'; room.focus(); return; } join(room.value); };
+      const keep = () => { name = cleanName(who1.value); Store.set('tdm.name', name); }, go = () => { keep(); if (room.value.length !== 5) { note.textContent = 'The code has 5 letters.'; room.focus(); return; } join(room.value); }, make = () => { keep(); create(); };
       room.onkeydown = e => { if (e.key === 'Enter') go(); };
-      show(el('strong', { textContent: TDM.MODES[mode] }), el('span', { textContent: 'Two teams, first to 40.' }), el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who, UI.big('Play with bots', () => { keep(); return practice(); }, 'main'), btn('Create room', () => { keep(); create(); }), el('label', { htmlFor: 'tdm-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), btn('Change player', () => { picked = false; pick(); }), note);
+      Squad.lay(panel, { people: [{ name: name || 'You', me: true, tag: 'You' }], max: 4, add: make, card: mapCard(true), left: cast(), right: [el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who1, el('label', { htmlFor: 'tdm-code', textContent: "Join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), note], foot: [Squad.act('room', 'Create room', make), UI.big('Play with bots', () => { keep(); return practice(); }, 'main')] });
     };
-    const waiting = text => { panel.classList.remove('pick'); phase = 'wait'; show(el('strong', { textContent: text }), UI.wait('Wait a moment'), btn('Cancel', () => leave())); };
+    const waiting = text => { phase = 'wait'; show(el('strong', { textContent: text }), UI.wait('Wait a moment'), btn('Cancel', () => leave())); };
+    // everyone in the room, me first
+    const party = () => phase === 'lobby' ? [...roster].sort((a, b) => (b.id === me) - (a.id === me) || a.id - b.id) : [{ id: 0, who, team: 0, me: true }];
     const lobby = () => {
-      phase = 'lobby'; stats(); choices();
-      const sides = el('div', { className: 'sides' }), mine = roster.find(p => p.id === me)?.team;
-      TEAMS.forEach((t, i) => { const ul = el('ul'), here = roster.filter(p => p.team === i); for (let n = 0; n < 4; n++) { const p = here[n]; if (!p && !bots) continue; const li = el('li', { textContent: p ? p.name + (p.id === me ? ' (you)' : '') : 'Bot' }); if (!p) li.className = 'empty'; ul.append(li); } const join1 = btn(mine === i ? 'Your team' : 'Join ' + t, () => { if (isHost) { swap(me, i); lobby(); sendLobby(); } else send(hostLink, { t: 'team', team: i }); }); join1.disabled = mine === i; sides.append(el('div', { className: i ? 'orange' : 'blue' }, el('b', { textContent: t }), ul, join1)); });
-      const list = el('ul'); for (let n = 0; n < 4; n++) { const p = roster[n]; if (!p && !bots) continue; const li = el('li', { textContent: p ? p.name + (p.id === me ? ' (you)' : '') : 'Bot' }); if (!p) li.className = 'empty'; list.append(li); }
-      const link = location.protocol.startsWith('http') ? location.href.split('#')[0] + '#tdm-' + code : code, copy = btn('Copy invite', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { copy.textContent = 'Share the code'; } });
-      const kids = [el('div', { className: 'row' }, el('strong', { textContent: code, className: 'big' }), copy), ...Mail.row(), el('span', { textContent: `${TDM.MODES[mode]}, ${TDM.MAPS[mapN]}` }), mode ? el('div', { className: 'seats' }, list) : sides];
-      if (isHost) { const b = btn(bots ? 'Bots fill empty places' : 'Players only', () => { bots = !bots; lobby(); sendLobby(); }), s = btn('Start match', async () => { s.textContent = 'Loading the map'; if (await ready()) setTimeout(begin, 60); else s.textContent = 'Start match'; }, 'main'); s.disabled = !bots && (mode ? roster.length : new Set(roster.map(p => p.team)).size) < 2; kids.push(b, s); if (s.disabled) kids.push(el('span', { textContent: mode || roster.length < 2 ? 'You need at least 2 players.' : 'Each team needs a player.' })); } else kids.push(el('p', { textContent: 'Waiting for the host to start.' }));
-      kids.push(btn('Leave room', () => leave())); show(...kids);
+      phase = 'lobby'; stats(); choices(); const team = roster.find(p => p.id === me)?.team, start = isHost ? btn('Start match', async () => { start.textContent = 'Loading the map'; if (await ready()) setTimeout(begin, 60); else start.textContent = 'Start match'; }, 'main') : null; if (start) start.disabled = !bots && roster.length < 2;
+      Squad.lay(panel, { people: party().map(p => ({ name: p.name, me: p.id === me, host: p.id === 0, team: p.team, tag: `${p.id === 0 ? 'Host, ' : ''}${TEAMS[p.team].toLowerCase()} team` })), max: 4, add: () => { const f = panel.querySelector('.sqright'); f.classList.remove('hey'); void f.offsetWidth; f.classList.add('hey'); }, top: [Squad.code('tdm', code)],
+        card: mapCard(isHost), left: [el('small', { className: 'sqlab', textContent: 'Your team' }), Squad.teams(team, to => { if (isHost) { swap(me, to); lobby(); sendLobby(); } else send(hostLink, { t: 'team', team: to }); }), isHost ? Squad.flip('Bots', bots, v => { bots = v; Store.set('tdm.bots', v); lobby(); sendLobby(); }) : null],
+        right: Squad.friends(), foot: [start?.disabled ? el('p', { className: 'note', textContent: 'You need at least 2 players.' }) : null, Squad.act('out', 'Leave room', () => leave(), 'sqout'), start || el('p', { className: 'sqwait', textContent: 'Waiting for the host to start' })] });
     };
     const swap = (id, team) => { const p = roster.find(q => q.id === id); if (p) p.team = team ? 1 : 0; };
 
@@ -58,8 +53,9 @@ GAMES.push({
     const leave = msg => { shut(); code = ''; Cloud.at(null); menu(typeof msg === 'string' ? msg : ''); };
     const send = (l, m) => { if (l?.open) try { l.send(m); } catch { /* closing */ } };
     const all = m => { m.q = ++seq; for (const l of links) send(l, m); };
-    const sendLobby = () => all({ t: 'l', r: roster.map(p => [p.id, p.name, p.team, p.pr]), bots, m: mode, mp: mapN }) || Talk.update();
+    const sendLobby = () => all({ t: 'l', r: roster.map(p => [p.id, p.name, p.team, p.pr, p.who | 0]), bots, m: mode, mp: mapN }) || Talk.update();
     const create = () => {
+      bots = !!Store.get('tdm.bots', false);   // friends play among themselves unless the host asks for bots
       shut(); waiting('Opening room'); const p = peer = Link.host(PREFIX); Link.status('Opening the room');
       p.on('open', () => { if (peer !== p || isHost) return; code = p.code; Cloud.at(code); isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun, who, pr: addr(p.peer.id) }]; talk(p.peer); startClock(); lobby(); });
       p.on('connection', l => { if (peer === p) welcome(l); }); p.on('error', e => { if (peer === p && !isHost) leave(e.type === 'library' ? Link.why('library') : 'The room server did not answer. Try again.'); });
@@ -90,7 +86,7 @@ GAMES.push({
           if (m.t === 'ok') { clearTimeout(limit); me = Number(m.id); code = c5; Cloud.at(c5); talk(p.peer); startClock(); return; }
           if (!(m.q > seen)) return; seen = m.q;             // messages can arrive out of order
           if (num(m.m) || num(m.mp) > 2) return leave('The host has an older version of the game. Ask them to update it.');
-          if (m.t === 'l' && Array.isArray(m.r)) { const next = m.r.slice(0, 4).map(r => ({ id: Number(r[0]), name: cleanName(r[1]), team: r[2] ? 1 : 0, pr: addr(r[3]) })), rule = [mode, mapN].join(), was = (mapN = Math.max(0, Math.min(2, num(m.mp) | 0)), rule === [mode, mapN].join()), same = was && phase === 'lobby' && bots === !!m.bots && JSON.stringify(next) === JSON.stringify(roster); roster = next; bots = !!m.bots; Talk.update(); if (Engine.can) Engine.load(mapN).catch(() => {}); if (!same) { close3d(); lobby(); } }
+          if (m.t === 'l' && Array.isArray(m.r)) { const next = m.r.slice(0, 4).map(r => ({ id: Number(r[0]), name: cleanName(r[1]), team: r[2] ? 1 : 0, pr: addr(r[3]), who: Math.max(0, Math.min(3, num(r[4]) | 0)) })), rule = [mode, mapN].join(), was = (mapN = Math.max(0, Math.min(2, num(m.mp) | 0)), rule === [mode, mapN].join()), same = was && phase === 'lobby' && bots === !!m.bots && JSON.stringify(next) === JSON.stringify(roster); roster = next; bots = !!m.bots; Talk.update(); if (Engine.can) Engine.load(mapN).catch(() => {}); if (!same) { close3d(); lobby(); } }
           else if (m.t === 's' && Array.isArray(m.p) && Array.isArray(m.e) && Array.isArray(m.n) && Array.isArray(m.sc)) receive(m);
         });
         const gone = () => { if (peer === p && phase !== 'menu') leave('The host left the room.'); }; l.on('close', gone);
@@ -102,8 +98,8 @@ GAMES.push({
     const practice1 = () => { shut(); isHost = true; me = 0; bots = true; roster = [{ id: 0, name, team: 0, gun, who }]; startClock(); begin(); };
     const nameOf = id => id < 0 ? 'The circle' : id >= 10 ? BOTS[(id - 10) % BOTS.length] : roster.find(p => p.id === id)?.name || 'Bot';
     const begin = () => {
-      if (!isHost) return; const mine = roster.find(p => p.id === 0); if (mine) mine.gun = gun; const people = roster.map(p => ({ id: p.id, team: p.team, gun: p.gun, who: p.who })); let b = 10; if (bots && mode) while (people.length < (mode === 2 ? mapN === 3 ? 18 : 10 : 8)) people.push({ id: b++, team: 0, bot: true }); else if (bots) for (const t of [0, 1]) while (people.filter(p => p.team === t).length < TDM.TEAM) people.push({ id: b++, team: t, bot: true });
-      if ((mode ? people.length : new Set(people.map(p => p.team)).size) < 2) return; TDM.map(mapN); sim = TDM.create(people, level, { mode }); const s = sim.snapshot(); all(s); receive(s);
+      if (!isHost) return; const mine = roster.find(p => p.id === 0); if (mine) mine.gun = gun; if (!bots && !mode && roster.length > 1 && new Set(roster.map(p => p.team)).size < 2) roster.slice(Math.ceil(roster.length / 2)).forEach(p => { p.team = 1 - p.team; }); const people = roster.map(p => ({ id: p.id, team: p.team, gun: p.gun, who: p.who })); let b = 10; if (bots && mode) while (people.length < (mode === 2 ? mapN === 3 ? 18 : 10 : 8)) people.push({ id: b++, team: 0, bot: true }); else if (bots) for (const t of [0, 1]) while (people.filter(p => p.team === t).length < TDM.TEAM) people.push({ id: b++, team: t, bot: true });
+      if ((mode ? people.length : new Set(people.map(p => p.team)).size) < 2) return; TDM.map(mapN); sim = TDM.create(people, level, { mode, warm: Squad.WARM }); const s = sim.snapshot(); all(s); receive(s);
     };
     // A worker timer keeps the host running when its tab is in the background.
     const startClock = () => {
@@ -216,6 +212,11 @@ GAMES.push({
         const b = [el('strong', { textContent: one ? won(s) ? s.m === 2 ? 'Last one standing!' : 'You win!' : nameOf(s.win) + ' wins' : s.win < 0 ? 'Draw' : s.win === team ? 'Your team wins!' : TEAMS[s.win] + ' team wins' }), tb]; if (isHost && !code) b.push(btn('Play again', () => { phase = 'wait'; close3d(); begin(); }, 'main'), btn('Exit', () => leave())); else if (isHost) b.push(btn('Back to room', () => { sim = null; close3d(); sendLobby(); lobby(); }, 'main')); else b.push(el('span', { textContent: 'The host can start again.' }), btn('Leave room', () => leave())); ui.mid.replaceChildren(...b);
       }
     };
+    // before the match: everyone runs about together for a while, nobody can be hurt
+    let warmN = 0, back1 = 0; const warming = s => {
+      const w = s.w | 0; if (w !== warmN) { if (w && w <= 5) noise('click', 0); if (!w && warmN) { api.sound('point'); tell('The match begins!'); } warmN = w; } if (ui.warm) ui.warm.hidden = !w; if (!w) return; if (!ui.warm) { ui.warm = el('div', { className: 'warm' }, el('b'), el('span', { textContent: 'Nobody can be hurt yet' })); if (isHost) { const b = el('button', { type: 'button', textContent: 'Start now' }); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (sim) sim.warm = Math.min(sim.warm, 1.2); }); ui.warm.append(b); } shell.append(ui.warm); }
+      ui.warm.firstChild.textContent = `The match starts in ${w}`;
+    };
     const place = n => n + (['th', 'st', 'nd', 'rd'][n % 10 < 4 && (n % 100 < 11 || n % 100 > 13) ? n % 10 : 0]);
     const receive = s => {
       if (s.l) loot = s.l; else s.l = loot;
@@ -229,6 +230,7 @@ GAMES.push({
       }
       const prev = buf[buf.length - 2]; if (prev) for (const p of s.p) { const o = prev.p.find(v => v[0] === p[0]); if (o && o[15] === p[15] && p[14] < o[14]) view.toss(p[0]); }
       for (const e of s.e) if (e[0] > lastEv) { lastEv = e[0]; happened(e, s); }
+      warming(s); shell?.classList.toggle('warming', !!s.w);
       const clockText = `${Math.floor(s.left / 60)}:${String(s.left % 60).padStart(2, '0')}`, one = solo(s), lead = one ? Math.max(0, ...s.p.filter(p => p[0] !== me).map(p => p[11])) : 0, up = s.p.filter(p => p[10] & 1).length;
       if (s.m === 2) ui.score.replaceChildren(el('span', { textContent: 'Alive' }), el('b', { textContent: up, className: 'blue' }), el('span', { textContent: 'Out' }), el('b', { textContent: mine ? mine[11] : 0, className: 'orange' })); else ui.score.replaceChildren(el('b', { textContent: one ? mine ? mine[11] : 0 : s.sc[0], className: 'blue' }), el('span', { textContent: clockText }), el('b', { textContent: one ? lead : s.sc[1], className: 'orange' }));
       if (s.m === 2 && Array.isArray(s.l)) view.things(s.l); else view.things([]);
@@ -288,7 +290,7 @@ GAMES.push({
         view.look([e[0], Math.max(.25, drift[1]), e[2]], yaw, i.pitch, 66 + wide + ((g === 3 ? w.zoom : Math.min(52, w.zoom - 2)) - 66) * zoom, sway); self.hide = true; mine1 = { who: self.who, gun: g, aim: zoom, loading: !!loading, speed: sp, side, run: body.run, ground: body.ground, vy: body.vy, yaw, pitch: i.pitch, slide: sl, hide: sniper }; if (body.chute) mine1 = null;
       } else if (!alive && watching && phase === 'play' && list.some(s => s.alive)) {   // follow someone who is still in
         let f = list.find(s => s.id === target && s.alive); if (!f) { f = list.find(s => s.alive); target = f.id; } const o = [f.x, f.y + 1.75, f.z], dir = TDM.dirOf(yaw, -.22), l = Math.max(.6, Math.min(3.4, TDM.ray(o, dir.map(v => -v), 3.7) - .3)); view.look(o.map((v, n) => v - dir[n] * l), yaw, -.22, 66);
-      } else if (self && (alive || phase === 'over')) { const p = { x: self.x, y: self.y, z: self.z, crouch: self.crouch, prone: self.prone }, o = TDM.shoulder(p, yaw), dir = TDM.dirOf(yaw, i.pitch), want = 2.35 - zoom * 1.35, room = TDM.ray(o, dir.map(v => -v), want + .3) - .25, to = Math.max(.05, Math.min(want, room)); dist = to < dist ? to : dist + (to - dist) * Math.min(1, dt * 8); if (g === 3 && zoom > .75) dist = .05; self.hide = dist < .75; const sy = drift[1] += (o[1] - drift[1]) * (Math.abs(o[1] - drift[1]) > 1.5 ? 1 : Math.min(1, dt * 16)); view.look([o[0] - dir[0] * dist, Math.max(.15, sy - dir[1] * dist), o[2] - dir[2] * dist], yaw, i.pitch, 68 + (w.zoom - 68) * zoom); }
+      } else if (self && (alive || phase === 'over')) { const p = { x: self.x, y: self.y, z: self.z, crouch: self.crouch, prone: self.prone }, o = TDM.shoulder(p, yaw), dir = TDM.dirOf(yaw, i.pitch), want = 2.75 + (back1 += ((body.run ? .4 : 0) - back1) * Math.min(1, dt * 3)) - zoom * 1.75, room = TDM.ray(o, dir.map(v => -v), want + .3) - .25, to = Math.max(.05, Math.min(want, room)); dist = to < dist ? to : dist + (to - dist) * Math.min(1, dt * 8); if (g === 3 && zoom > .75) dist = .05; self.hide = dist < .75; const sy = drift[1] += (o[1] - drift[1]) * (Math.abs(o[1] - drift[1]) > 1.5 ? 1 : Math.min(1, dt * 16)); view.look([o[0] - dir[0] * dist, Math.max(.15, sy - dir[1] * dist), o[2] - dir[2] * dist], yaw, i.pitch, 68 + back1 * 10 * (1 - zoom) + (w.zoom - 68) * zoom); }
       else if (self) { const o = [self.x, self.y + 1.6, self.z], dir = TDM.dirOf(yaw, -.45), l = Math.max(.6, Math.min(4.2, TDM.ray(o, dir.map(v => -v), 4.5) - .3)); view.look(o.map((v, n) => v - dir[n] * l), yaw, -.45, 68); }
       view.first(mine1, dt); view.draw(list, b.n, dt);
 
@@ -336,10 +338,16 @@ GAMES.push({
     let failed = false;  const fit = () => view?.size(poster.clientWidth, poster.clientHeight), watch = new ResizeObserver(() => { if (!shell) fit(); });
     const model = { id: 90, team: 0, who, x: -7, y: 0, z: 1, yaw: Math.PI, pitch: 0, gun, alive: true, crouch: false, ads: false, ground: true };
     const remap = n => { mapN = n; if (!view) { TDM.map(n); return; } if (view.cpp) { if (TDM.shown !== n) TDM.map(n); if (Engine.at !== n) Engine.load(n).catch(e => { console.error(e); tell('The map did not load. Check your internet.'); }); return; } if (TDM.shown !== n || view.map !== n) { TDM.map(n); const inStage = !!shell; view.dispose(); view = createTDMView(); if (!inStage) { poster.append(view.canvas); fit(); posterLoop(); } } };
-    const posterLoop = () => { cancelAnimationFrame(raf); last = 0; const go = ms => { if (shell || dead) return; raf = requestAnimationFrame(go); if (ms - last < 40) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; const a = Math.sin(ms / 4200) * .75, pose = panel.classList.contains('pick'), d = pose ? 3.1 : 2.5; model.gun = gun; model.who = who; const [mx, mz] = [[-7, 1], [-7, 1], [-12, 4.5], [-13, 4]][TDM.shown] || [-7, 1]; model.x = mx; model.z = mz; view.look([mx + Math.sin(a) * d, pose ? .95 : 1.3, mz + Math.cos(a) * d], a, -.01, 42); view.draw([model], [], dt); }; raf = requestAnimationFrame(go); };
-    const load = async () => { try { await People.libs(); TDM.map(mapN); let map = null; if (Engine.can) try { await Engine.start(); map = Engine.load(mapN); map.catch(() => {}); } catch (e) { console.warn(e); } if (!map) { await Surfaces.load(['worn', 'steel', 'concrete', 'crate', 'yard'], ['sky']); await Land.load(); } if (dead) return; await People.load(CAST, (n, all) => { loadText = n < all ? `Loading players ${n} of ${all}` : ''; const t = panel.querySelector('.pick .note, .note'); if (t && panel.classList.contains('pick')) t.textContent = loadText; }); if (dead) return; await map; if (dead) return; TDM.map(mapN); view = createTDMView(null, !!map); poster.append(view.canvas); fit(); watch.observe(poster); if (!shell) posterLoop(); } catch (e) { console.error(e); failed = true; if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } };
+    // the lobby picture: everyone in the room side by side on the chosen map
+    const posterLoop = () => {
+      cancelAnimationFrame(raf); last = 0; const go = ms => {
+        if (shell || dead) return; raf = requestAnimationFrame(go); if (ms - last < 33) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; const [mx, mz] = [[-7, 1], [-7, 1], [-12, 4.5]][TDM.shown] || [-7, 1], tall = panel.clientHeight > panel.clientWidth, a = Math.sin(ms / 5200) * .1, d = tall ? 8.6 : 4.7, l = party(), spots = [0, 1, 2, 3].map(n => { const q = Squad.place(n, 4, .86); return { x: mx + q.x, z: mz - q.back, turn: q.turn }; });
+        view.look([mx + Math.sin(a) * d, 1.12, mz + Math.cos(a) * d], a, tall ? -.06 : .05, 38); view.draw(l.slice(0, 4).map((p, n) => ({ ...model, id: 90 + p.id, team: p.team, who: p.id === me || phase !== 'lobby' ? who : p.who | 0, gun: p.id === me || phase !== 'lobby' ? gun : [0, 1, 3, 2][p.id & 3], x: spots[n].x, z: spots[n].z, yaw: Math.PI + spots[n].turn })), [], dt); Squad.put(panel, view.camera, spots.map(q => [q.x, 2.02, q.z]));
+      }; raf = requestAnimationFrame(go);
+    };
+    const load = async () => { try { await People.libs(); TDM.map(mapN); let map = null; if (Engine.can) try { await Engine.start(); map = Engine.load(mapN); map.catch(() => {}); } catch (e) { console.warn(e); } if (!map) { await Surfaces.load(['worn', 'steel', 'concrete', 'crate', 'yard'], ['sky']); await Land.load(); } if (dead) return; await People.load(CAST, (n, all) => { loadText = n < all ? `Loading players ${n} of ${all}` : ''; const t = panel.querySelector('.note'); if (t && phase === 'menu') t.textContent = loadText; }); if (dead) return; await map; if (dead) return; TDM.map(mapN); view = createTDMView(null, !!map); poster.append(view.canvas); fit(); watch.observe(poster); if (!shell) posterLoop(); } catch (e) { console.error(e); failed = true; if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } };
 
-    const invited = (/^#tdm-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => shut(); addEventListener('pagehide', bye); menu(); load();
-    return { pause: calm, destroy() { shut(); dead = true; removeEventListener('pagehide', bye); watch.disconnect(); cancelAnimationFrame(raf); view?.dispose(); view = null; } };
+    const invited = (/^#tdm-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => shut(); addEventListener('pagehide', bye); Squad.open(); menu(); load();
+    return { pause: calm, destroy() { shut(); dead = true; Squad.close(); removeEventListener('pagehide', bye); watch.disconnect(); cancelAnimationFrame(raf); view?.dispose(); view = null; } };
   }
 });
