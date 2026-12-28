@@ -5,7 +5,7 @@
   const edges = q => q === 1 || (q === 0 && touch && (navigator.deviceMemory || 8) <= 3) ? 0 : 1; let lv = store.get('lv', 1), gq = +(q.get('q') ?? store.get('gq', 0)), G;
   const fail = t => { $('msg').textContent = t; $('bar').parentNode.hidden = true; };
   try {
-    G = await FireCircle({ locateFile: f => f, print: () => {}, printErr: t => console.error(t) }); if (!G._gl_start(edges(gq))) return fail('This phone has no WebGL 2, so this version cannot run here.');
+    G = await FireCircle({ locateFile: f => f + '?v=2', print: () => {}, printErr: t => console.error(t) }); if (!G._gl_start(edges(gq))) return fail('This phone has no WebGL 2, so this version cannot run here.');
     const pics = await (await fetch('pictures.json')).json(); let done = 0; const all = pics.length + 6, step = (n = 1) => { done += n; $('bar').style.width = done / all * 100 + '%'; }, gl = view.getContext('webgl2'), aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const map = fetch('village.bin').then(async r => { if (!r.ok) throw new Error('map'); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), at = G._room_for(b.length); G.HEAPU8.set(b, at); step(6); });
     const small = touch ? 512 : 1024, pic = async ([src, kind, flip, wrap], i) => {
