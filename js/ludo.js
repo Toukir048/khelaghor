@@ -5,7 +5,7 @@ GAMES.push({
   mount(root, api) {
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn;
     const COLOR = LudoView.COLOR, W = LudoView.W, SEX = ['m', 'f', 'm', 'f'], WAIT = 30000, wide = el('div', { className: 'ludo' }), mid = el('div', { className: 'lboard' }), panel = el('div', { className: 'lobby' });
-    let kind = Store.get('ludo.kind', 'ludo') === 'snake' ? 'snake' : 'ludo', quick = !!Store.get('ludo.quick', false), name = String(Store.get('ludo.name', Store.get('tdm.name', ''))).slice(0, 12), bots = true;
+    let kind = Store.get('ludo.kind', 'ludo') === 'snake' ? 'snake' : 'ludo', quick = !!Store.get('ludo.quick', false), name = String(Store.get('ludo.name', Store.get('tdm.name', ''))).slice(0, 12), bots = true, size = Math.max(2, Math.min(4, Store.get('ludo.seats', 4) | 0)), told = null;
     let s = null, room = null, online = false, view = 0, phase = 'menu', timer = 0, raf = 0, animAt = 0, animFor = 0, was = null, sel = 0, no = 0, dead = false, tickN = -1;
 
     /* ---- table: four corners, each with a dice ---- */
@@ -118,16 +118,16 @@ GAMES.push({
     };
     const quit = (msg = '') => { const r = room; room = null; r?.close(); online = false; menu(msg); };
     const connect = code => {
-      room?.close(); phase = 'wait'; card(el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit()));
+      room?.close(); told = null; phase = 'wait'; card(el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit()));
       room = Room.open({ prefix: 'squadplay-ludo-', code, max: 4, card: { name, who: 0 }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data,
         left(id) { const i = online && s && phase === 'play' ? s.p.findIndex(p => p.id === id && !p.bot) : -1; if (i < 0) return; s.p[i].bot = true; s.p[i].id = -1; s.p[i].name = (s.p[i].name + ' bot').slice(0, 16); s.a++; const ev = s.ev; s.ev = null; if (s.p.every(p => p.bot || p.rank)) { s.ev = ev; } room.all({ t: 's', no, s: JSON.parse(JSON.stringify(s)) }); s.ev = ev; paint(); if (i === s.turn) run(); } } });
     };
     const lobby = () => {
-      phase = 'lobby'; s = null; view = 0; paint(); options(); rules(); const ul = el('ul'); for (let n = 0; n < 4; n++) { const p = room.roster[n], li = el('li', { textContent: p ? p.name + (p.id === room.me ? ' (you)' : '') : bots && room.host ? 'Computer' : 'Empty' }); if (!p) li.className = 'empty'; ul.append(li); }
+      phase = 'lobby'; s = null; view = 0; paint(); options(); rules(); if (room.host) size = Math.max(size, room.roster.length); const total = room.host ? size : Math.max(told?.n || 4, room.roster.length), fill = room.host ? bots : !!told?.b, ul = el('ul'); for (let n = 0; n < total; n++) { const p = room.roster[n], li = el('li', { textContent: p ? p.name + (p.id === room.me ? ' (you)' : '') : fill ? 'Computer' : 'Empty' }); if (!p) li.className = 'empty'; ul.append(li); }
       const link = location.protocol.startsWith('http') ? location.href.split('#')[0] + '#ludo-' + room.code : room.code, copy = btn('Copy invite', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch { copy.textContent = 'Share the code'; } }), kids = [el('div', { className: 'row' }, el('strong', { textContent: room.code, className: 'big' }), copy), ...Mail.row(), el('div', { className: 'seats' }, ul)];
-      if (room.host) { const b = btn(bots ? 'Computer fills empty places' : 'Friends only', () => { bots = !bots; lobby(); }), go = btn('Start', deal, 'main'); go.disabled = room.roster.length < 2 && !bots; kids.push(picker(), b, go); if (go.disabled) kids.push(el('span', { textContent: 'You need at least 2 players.' })); } else kids.push(el('p', { textContent: 'Waiting for the host to start.' })); card(...kids, btn('Leave room', () => quit()));
+      if (room.host) { const b = btn(bots ? 'Computer fills empty places' : 'Friends only', () => { bots = !bots; lobby(); }), go = btn('Start', deal, 'main'); go.disabled = room.roster.length < 2 && !bots; const seats = el('div', { className: 'row seg', role: 'group' }, ...[2, 3, 4].map(n => { const x = btn(String(n), () => { size = n; Store.set('ludo.seats', n); lobby(); }); x.disabled = n < room.roster.length; x.setAttribute('aria-pressed', n === size); x.setAttribute('aria-label', n + ' players'); return x; })); seats.setAttribute('aria-label', 'How many players'); kids.push(picker(), el('span', { textContent: 'How many players?' }), seats, b, go); room.all({ t: 'seats', n: size, b: bots, k: kind }); if (go.disabled) kids.push(el('span', { textContent: 'You need at least 2 players.' })); } else { if (told) kids.push(el('span', { textContent: told.k === 'snake' ? 'Snakes and ladders' : 'Ludo' })); kids.push(el('p', { textContent: 'Waiting for the host to start.' })); } card(...kids, btn('Leave room', () => quit()));
     };
-    const deal = () => { const list = room.roster.map(p => ({ id: p.id, name: p.name })); if (bots) for (let n = 1; list.length < 4; n++) list.push({ id: -1, name: 'Bot ' + n, bot: true }); online = true; room.busy = true; no++; const st = Ludo.create(kind, list, quick ? 2 : 4); room.all({ t: 's', no, s: JSON.parse(JSON.stringify(st)) }); begin(st, true); };
+    const deal = () => { const list = room.roster.map(p => ({ id: p.id, name: p.name })); if (bots) for (let n = 1; list.length < size; n++) list.push({ id: -1, name: 'Bot ' + n, bot: true }); online = true; room.busy = true; no++; const st = Ludo.create(kind, list, quick ? 2 : 4); room.all({ t: 's', no, s: JSON.parse(JSON.stringify(st)) }); begin(st, true); };
     const toRoom = () => { room.busy = false; room.all({ t: 'room' }); online = false; clearTimeout(timer); lobby(); };
     const tidy = q => {                                      // take only what the board needs from another browser
       const n = Room.num, snake = q?.kind === 'snake', lo = snake ? 0 : -1, hi = snake ? 100 : 56, I = (v, a, b) => n(v, a, b) | 0; if (!Array.isArray(q?.p) || q.p.length < 2 || q.p.length > 4) return null;
@@ -137,7 +137,7 @@ GAMES.push({
     };
     const data = (d, id) => {
       if (room?.host) { if (d.t !== 'i' || !online || phase !== 'play' || d.a !== s.a || s.p[s.turn].bot || s.p[s.turn].id !== id || performance.now() - animAt < animFor - 250) return; if (s.ph === 'roll' && d.p === undefined) roll(); else if (s.ph === 'move' && Number.isInteger(d.p)) pick(d.p); return; }
-      if (d.t === 'room') { online = false; clearTimeout(timer); lobby(); return; } if (d.t !== 's') return; const q = tidy(d.s); if (!q) return; if (!online || d.no !== no || phase !== 'play') { if (d.no === no && phase === 'over') return; no = Room.num(d.no); online = true; kind = q.kind; begin(q, true); return; } if (q.a <= s.a) return; s = q; show();
+      if (d.t === 'seats') { told = { n: Math.max(2, Math.min(4, d.n | 0)), b: !!d.b, k: d.k === 'snake' ? 'snake' : 'ludo' }; if (phase === 'lobby') lobby(); return; } if (d.t === 'room') { online = false; clearTimeout(timer); lobby(); return; } if (d.t !== 's') return; const q = tidy(d.s); if (!q) return; if (!online || d.no !== no || phase !== 'play') { if (d.no === no && phase === 'over') return; no = Room.num(d.no); online = true; kind = q.kind; begin(q, true); return; } if (q.a <= s.a) return; s = q; show();
     };
     const invited = (/^#ludo-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => room?.close(); if (invited) step = 'net'; addEventListener('pagehide', bye); menu(); loop(); document.fonts?.ready.then(() => {});
     return {
