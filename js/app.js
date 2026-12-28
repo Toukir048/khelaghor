@@ -28,7 +28,7 @@
     sound: beep,
     played() { if (game) { Store.set(game.id + '.plays', Store.get(game.id + '.plays', 0) + 1); Me.coins += 20; } },
     covered: () => !$('overlay').hidden,
-    hud(rows) { $('hud').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('hud').className = rows.length > 4 ? 'many' : ''; },
+    hud(rows) { if (built !== Quality.level) setTimeout(fresh); $('hud').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('hud').className = rows.length > 4 ? 'many' : ''; },
     overlay(title, text, label, run) {
       const o = $('overlay'); o.hidden = !title; o.innerHTML = '';
       if (!title) return;
@@ -71,17 +71,19 @@
   const FULL = ['tdm', 'cubes', 'hide', 'headball', 'ludo', 'chess', 'lastcard'], sheet = k => { cab.classList.toggle('setup', k === 'setup'); cab.classList.toggle('rules', k === 'rules'); $('setup').setAttribute('aria-expanded', k === 'setup'); $('rules').setAttribute('aria-expanded', k === 'rules'); };
   function told(list) { const rows = list.some(x => x.step || x.in); cab.classList.toggle('acting', !rows && list.length > 0); $('setup').hidden = !rows; if (!rows) sheet(''); $('setup').querySelector('small').textContent = [...list.filter(x => x.step).map(x => x.step[x.at]), ...list.filter(x => x.in && x.on).map(x => `${x.in}: ${x.label}`)].slice(0, 3).join(', '); }
   $('setup').onclick = () => sheet(cab.classList.contains('setup') ? '' : 'setup'); $('rules').onclick = () => sheet(cab.classList.contains('rules') ? '' : 'rules'); $('shut').onclick = () => sheet(''); bezel.addEventListener('pointerdown', () => sheet(''));
-  let state = '';                                         // a quick game: '' in its lobby, 'on' while playing
+  let built = Quality.level, state = '';                                         // a quick game: '' in its lobby, 'on' while playing
   const front = () => { if (!game || !cab.classList.contains('quick')) return; if (state) play?.pause?.(); state = ''; cab.classList.add('front'); $('front').hidden = false; $('fart').src = 'img/' + game.art; const t = game.score(); $('fbest').textContent = t; $('fbest').hidden = /^(0 |Best 0|Not )/.test(t); cab.scrollTop = 0; fit(); $('go').focus({ preventScroll: true }); };
   const go = () => { if (!play || state) return; state = 'on'; cab.classList.remove('front'); $('front').hidden = true; const o = $('overlay'), b = o.querySelector('button'); if (!o.hidden && b) { if (b.className === 'first' || /^(Resume|Play|Drive)/.test(b.textContent)) b.click(); else if (!o.querySelector('.alt')) o.append(UI.btn('Lobby', () => front(), 'alt')); } fit(); };
   $('go').onclick = go; const busy = () => !!game && state === 'on' && cab.classList.contains('quick');
   const idOf = hash => hash.slice(1).split('-')[0];   // #royale-ABCDE is an invite to a room
   const filled = () => !!document.fullscreenElement, fill = () => { if (window.SquadPhone || filled()) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* the window itself is filled anyway */ } };
+  // the quality was changed during a match: back in the lobby the game is opened anew with it, unless friends are waiting in the room
+  const fresh = () => { if (game && play && built !== Quality.level && !inMatch() && !Cloud.room && !document.querySelector('.settings')) open(game.id); };
   const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); state = ''; sheet(''); cab.classList.remove('front', 'quick', 'full', 'acting'); $('front').hidden = true; if (game) cab.classList.remove('g-' + game.id); $('options').replaceChildren(); $('setup').hidden = true; };
   let from = 0; const open = async id => {
     const next = CATALOG.find(g => g.id === id); if (!next) return home(); if (Gate.up) return;   // after the login
 
-    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; cab.classList.add('g-' + id, FULL.includes(id) ? 'full' : 'quick'); Cloud.game = next.id; document.body.classList.add('ingame'); Store.set('last', id); Store.set('recent', [id, ...Store.get('recent', []).filter(q => q !== id)].slice(0, 6)); page('home'); cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
+    if (!game) from = scrollY; Cloud.at(null); clear(); game = next; built = Quality.level; cab.classList.add('g-' + id, FULL.includes(id) ? 'full' : 'quick'); Cloud.game = next.id; document.body.classList.add('ingame'); Store.set('last', id); Store.set('recent', [id, ...Store.get('recent', []).filter(q => q !== id)].slice(0, 6)); page('home'); cab.hidden = false; document.body.classList.add('locked'); cab.scrollTop = 0; document.title = game.name + ' | ' + base;
     $('name').textContent = game.name; $('hint').textContent = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'Loading ' + game.name })); fit(); let g; try { g = await Loader.game(id); } catch { if (game === next) { $('stage').innerHTML = ''; $('stage').append(UI.el('div', { className: 'wait', textContent: 'This game did not load. Check your internet.' }), UI.btn('Try again', () => open(id), 'act main')); } return; }
     if (game !== next || play) return; $('stage').innerHTML = ''; $('hint').textContent = g.hint; if (cab.classList.contains('quick')) cab.classList.add('front'); play = g.mount($('stage'), api); tabs(); if (cab.classList.contains('quick')) front(); fit();
   };
@@ -132,7 +134,7 @@
   const label = () => { $('mute').setAttribute('aria-pressed', sound); };
   $('mute').onclick = () => { Sound.on = !sound; beep('tick'); };
   // Settings can be opened from the list and from a game's own page; a game that is waiting there starts again with the new ones.
-  const settings = tab => { play?.pause?.(); Settings.open(tab, { sound: Sound, audio: api.audio, beep, changed(dirty) { tabs(); if (dirty && game && !inMatch()) open(game.id); } }); };
+  const settings = tab => { play?.pause?.(); Settings.open(tab, { sound: Sound, audio: api.audio, beep, changed(dirty) { tabs(); if (dirty && game && !inMatch() && !Cloud.room) open(game.id); } }); };
   $('gear').onclick = $('gear2').onclick = () => settings(); $('getapp').hidden = Update.inApp; $('how').onclick = () => { const dock = document.querySelector('.dock'), off = () => sheet.close(), sheet = UI.sheet('howp', 'How it works', { page: true, shut: () => dock.removeEventListener('click', off, true) }), body = sheet.body; dock.addEventListener('click', off, true); for (const e of $('howto').children) body.append(e.cloneNode(true)); }; $('apk').onclick = () => { $('apkhow').hidden = false; };
   // The four pages behind the bar: the games are the page itself, the others lie over it.
   const docks = [...document.querySelectorAll('.dock button')], link = { settings, voices: () => Voices.open(api.audio), shut: () => dockAt('home') }; function dockAt(k) { for (const b of docks) if (b.dataset.tab === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }

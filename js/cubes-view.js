@@ -2,7 +2,7 @@
 function createCubesView() {
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches, fast = Quality.fast, low = Quality.low, { N, C, H, SEA, P, B } = Cubes, S = N / C;
   const renderer = new T.WebGLRenderer({ antialias: !fast, powerPreference: 'high-performance', alpha: true }); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * Store.get('bright', 100) / 100; renderer.shadowMap.enabled = !low; renderer.shadowMap.type = fast ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setClearColor('#cfdde2', 1);
-  let ratio = low ? Math.min(devicePixelRatio, .85) : fast ? Math.min(devicePixelRatio, 1.1) : Math.min(devicePixelRatio, 2); const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, 320); scene.add(camera); scene.fog = new T.Fog('#cfdde2', 40, 150);
+  let ratio = Quality.ratio; const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, 320); scene.add(camera); scene.fog = new T.Fog('#cfdde2', 40, 150);
   Surfaces.sky(renderer, scene); const hemi = scene.children.find(o => o.isHemisphereLight); const dome = scene.children[scene.children.length - 1];
   const sun = new T.DirectionalLight('#ffe2bd', 4), REACH = fast ? 30 : 42; sun.castShadow = !low; sun.shadow.mapSize.setScalar(fast ? 1024 : phone ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 1, far: 190 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .035; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
   const U = { day: { value: 1 }, time: Surfaces.wind, blocks: { value: null }, bumps: { value: null }, hush: { value: 0 }, amb: { value: new T.Vector3() } };
@@ -103,7 +103,7 @@ bc.rgb*=ly==20.?cTint*cTint*1.25:vec3(1.);diffuseColor=bc;`).replace('#include <
   };
 
   let beastly = null; const life = createCubesLife(scene, () => U.day.value), NONE = { beasts: [], birds: [], fish: [], monsters: [], shots: [] };
-  let W = 1, Hh = 1, slow = 0; const size = (w, h) => { W = Math.max(1, w); Hh = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, Hh, false); camera.aspect = eyeCam.aspect = W / Hh; eyeCam.fov = W < Hh ? 78 : 58; camera.updateProjectionMatrix(); eyeCam.updateProjectionMatrix(); };
+  let W = 1, Hh = 1; const size = (w, h) => { W = Math.max(1, w); Hh = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, Hh, false); camera.aspect = eyeCam.aspect = W / Hh; eyeCam.fov = W < Hh ? 78 : 58; camera.updateProjectionMatrix(); eyeCam.updateProjectionMatrix(); }, sharp = () => { ratio = Quality.ratio; size(W, Hh); }; Quality.live = sharp;
   return {
     canvas: renderer.domElement, camera, scene, size, sky, burst, hand, item, get load() { return { ...renderer.info.render, left: world?.dirty.size }; },
     // takes a world and builds all of it, nearest first, giving the page time to breathe
@@ -111,7 +111,7 @@ bc.rgb*=ly==20.?cTint*cTint*1.25:vec3(1.);diffuseColor=bc;`).replace('#include <
     look(pos, yaw, pitch, fov) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); const f = Math.min(95, fov * Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect)))); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     mark(hit, part) { frame.visible = !!hit; if (hit) frame.position.set(hit.x + .5, hit.y + .5, hit.z + .5); crack.visible = !!hit && part > 0; if (crack.visible) { crack.position.copy(frame.position); const m = cracks[Math.min(4, Math.floor(part * 5))]; if (crack.material.map !== m) crack.material.map = m; } },
     draw(friends, bhoots, dt, alive, boss = null) {
-      U.time.value = performance.now() / 1000; const p = camera.position, least = low ? .55 : fast ? .75 : phone ? 1.2 : 1; if (dt > .034) slow++; else slow = Math.max(0, slow - .5); if (slow > 45) { slow = 0; if (ratio > least + .02) { ratio = Math.max(least, ratio * .85); size(W, Hh); } else Quality.tooSlow(); }
+      U.time.value = performance.now() / 1000; const p = camera.position;
       if (world) {                                           // changed pieces first, then new ones that come into sight; far ones are thrown away
         const t = performance.now(), l = world.dirty.size ? [...world.dirty].sort(near(p.x, p.z)) : []; for (const c of l) { if (!pieces[c]) { world.dirty.delete(c); continue; } build(c); if (performance.now() - t > 7) break; }
         if (++tickN % 15 === 0 || !queue.length && tickN % 5 === 0) { queue = []; for (let c = 0; c < S * S; c++) { const d = Math.hypot((c % S + .5) * C - p.x, (Math.floor(c / S) + .5) * C - p.z); if (d < FAR + 12) { if (!pieces[c]) queue.push(c); } else if (d > FAR + 44) drop(c); } queue.sort(near(p.x, p.z)); } while (queue.length && performance.now() - t < 6) build(queue.shift(), true);
@@ -125,7 +125,7 @@ bc.rgb*=ly==20.?cTint*cTint*1.25:vec3(1.);diffuseColor=bc;`).replace('#include <
     },
     // small pictures of the blocks for the bag
     thumbs(px = 112) { const out = {}, s = new T.Scene(), c = new T.OrthographicCamera(-.86, .86, .86, -.86, .1, 10), l = new T.DirectionalLight('#fff3e0', 3.2), was = U.day.value; U.day.value = 1; s.environment = scene.environment; if (low) s.add(new T.HemisphereLight('#ffffff', '#b0a890', 1.8)); l.position.set(1.2, 2.6, 2); s.add(l); c.position.set(2, 1.55, 2); c.lookAt(0, 0, 0); renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor('#000000', 0); const cv = document.createElement('canvas'); cv.width = cv.height = px; const x = cv.getContext('2d'); B.forEach((b, k) => { if (!b || k === Cubes.WATER || b.kind === 'gate') return; const g = item(k); if (b.kind === 'leaf') g.scale.setScalar(.72); s.add(g); renderer.render(s, c); s.remove(g); x.clearRect(0, 0, px, px); x.drawImage(renderer.domElement, 0, 0); out[k] = cv.toDataURL(); }); gunM.envMapIntensity = 2.6; l.intensity = 6; [4, 0, 2].forEach((n, i) => { const g = new T.Mesh(KIT.GUN[n], gunM), b = new T.Box3().setFromObject(g), c0 = b.getCenter(V()), k = 1.75 / (b.max.z - b.min.z), h = new T.Group(); g.position.copy(c0).negate(); h.add(g); h.scale.setScalar(k * (n === 4 ? .8 : 1)); h.rotation.set(0, -Math.PI / 4 - .12, 0); h.rotateX(.5); s.add(h); renderer.render(s, c); s.remove(h); x.clearRect(0, 0, px, px); x.drawImage(renderer.domElement, 0, 0); out[110 + i] = cv.toDataURL(); }); U.day.value = was; size(W, Hh); return out; },
-    dispose() { world = null; renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
+    dispose() { if (Quality.live === sharp) Quality.live = null; world = null; renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
   };
 }
 createCubesView.pics = null;

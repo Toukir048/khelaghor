@@ -14,6 +14,7 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.DownloadListener;
@@ -175,11 +176,31 @@ public class Main extends Activity {
     } }, 1500);
   }
 
+  /** The fastest the screen can go at the size it has now. */
+  int rate() {
+    Display d = getWindowManager().getDefaultDisplay(); float top = d.getRefreshRate();
+    if (Build.VERSION.SDK_INT >= 23) { Display.Mode now = d.getMode(); for (Display.Mode m : d.getSupportedModes()) if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()) top = Math.max(top, m.getRefreshRate()); }
+    return Math.round(top);
+  }
+
+  /** Asks the screen for the slowest mode that still shows this many pictures a second. */
+  void frames(int fps) {
+    if (Build.VERSION.SDK_INT < 23) return; Display d = getWindowManager().getDefaultDisplay(); Display.Mode now = d.getMode(), best = null, top = now;
+    for (Display.Mode m : d.getSupportedModes()) {
+      if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+      if (m.getRefreshRate() > top.getRefreshRate()) top = m;
+      if (m.getRefreshRate() >= Math.max(60, fps) - 1.5f && (best == null || m.getRefreshRate() < best.getRefreshRate())) best = m;
+    }
+    WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = (best == null ? top : best).getModeId(); getWindow().setAttributes(p);
+  }
+
   /** What the page may ask of the app. */
   class Phone {
     @JavascriptInterface public int version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (PackageManager.NameNotFoundException e) { return 0; } }
     @JavascriptInterface public String name() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     @JavascriptInterface public void turn(final String how) { runOnUiThread(new Runnable() { @Override public void run() { Main.this.turn("side".equals(how)); } }); }
+    @JavascriptInterface public int rate() { return Main.this.rate(); }
+    @JavascriptInterface public void frames(final int fps) { runOnUiThread(new Runnable() { @Override public void run() { Main.this.frames(fps); } }); }
     @JavascriptInterface public void update() { runOnUiThread(new Runnable() { @Override public void run() { Updater.go(Main.this); } }); }
     @JavascriptInterface public String login() { synchronized (Main.this) { String t = login; login = ""; return t; } }
     /** Where this copy came from: play or site. */

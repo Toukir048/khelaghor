@@ -138,7 +138,7 @@ GAMES.push({
     /* ---- 3D stadium ---- */
     let crowdT = 0; const crowd = n => { crowdT = Math.max(crowdT, n); };
     const build = () => {
-      const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), r = new T.WebGLRenderer({ antialias: !Quality.low, powerPreference: 'high-performance' }), scene = new T.Scene(), cam = new T.PerspectiveCamera(34, 1, .1, 150); let ratio = Math.min(devicePixelRatio, Quality.low ? .85 : Quality.fast ? 1 : Arena.touch ? 1.75 : 2);
+      const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), r = new T.WebGLRenderer({ antialias: !Quality.low, powerPreference: 'high-performance' }), scene = new T.Scene(), cam = new T.PerspectiveCamera(34, 1, .1, 150); let ratio = Quality.ratio;
       r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.1 * Store.get('bright', 100) / 100; r.shadowMap.enabled = true; r.shadowMap.type = Quality.low ? T.BasicShadowMap : T.PCFSoftShadowMap; scene.background = new T.Color('#0c1430'); scene.fog = new T.Fog('#16204a', 26, 70); scene.add(new T.HemisphereLight('#b9ccff', '#39502c', 1.5));
       const sun = new T.DirectionalLight('#fff4de', 2.9); sun.position.set(-5, 13, 9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -4, far: 34 }); sun.shadow.bias = -.0008; scene.add(sun); const rim = new T.DirectionalLight('#8fb2ff', 1.6); rim.position.set(6, 7, -9); scene.add(rim);
       const pic = (w, h, f) => { const k = document.createElement('canvas'); k.width = w; k.height = h; f(k.getContext('2d'), w, h); const t = new T.CanvasTexture(k); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, mat = (o) => Quality.mat({ roughness: .8, ...o }), box = (w, h, d, x, y, z, o) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), mat(o)); q.position.set(x, y, z); q.receiveShadow = true; scene.add(q); return q; };
@@ -164,18 +164,18 @@ GAMES.push({
       };
       const wrapFace = (p, face, dt) => { p.face ??= face; p.face += Math.atan2(Math.sin(face - p.face), Math.cos(face - p.face)) * Math.min(1, dt * 10); return p.face; };
       const people2 = dt => { crowdT = Math.max(0, crowdT - dt * .35); const t = performance.now() / 1000, hop = .04 + crowdT * .32; seats.forEach(([x, y, z, o], i) => { const h = Math.abs(Math.sin(t * (2.2 + crowdT * 5) + o)) * hop; M.makeTranslation(x, y + h, z); stand.setMatrixAt(i, M); M.makeTranslation(x, y + .48 + h, z); skin.setMatrixAt(i, M); }); stand.instanceMatrix.needsUpdate = skin.instanceMatrix.needsUpdate = true; };
-      let W = 1, H = 1, tick = 0, slow = 0, camX = 0; stand.frustumCulled = skin.frustumCulled = false; const model = person({ who: 0, team: 0 }); model.face = Math.PI;
-      const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); r.setPixelRatio(ratio); r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); };
+      let W = 1, H = 1, tick = 0, camX = 0; stand.frustumCulled = skin.frustumCulled = false; const model = person({ who: 0, team: 0 }); model.face = Math.PI;
+      const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); r.setPixelRatio(ratio); r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }, sharp = () => { ratio = Quality.ratio; size(W, H); }; Quality.live = sharp;
       return {
         canvas: r.domElement, size,
         menu(dt) { m ||= { ball: { x: 0, y: 1, vx: 0, vy: 0, spin: 0 }, p: [] }; const i = 0, t = performance.now() / 1000; model.who = who[step === 1 ? 1 : 0]; model.team = step === 1 ? 1 : 0; model.x = 0; model.cheer = 0; model.face = Math.PI + Math.sin(t * .8) * .7; pose(i, model, model.face, dt, true); for (const n of [1, 2, 3]) wipe(n); ball.position.set(.62, BALL, .5); ball.rotation.y = t * .3; for (const s of tail) s.visible = false; people2(dt); cam.fov = 34; cam.updateProjectionMatrix(); cam.position.set(0, 1.3, 5.3); cam.lookAt(0, .98, 0); r.render(scene, cam); },
         draw(dt) {
-          if (dt > .027) slow++; else slow = Math.max(0, slow - .5); if (slow > 60 && ratio > (Quality.low ? .6 : .9)) { ratio = Math.max(.55, ratio * .82); slow = 0; size(W, H); }
+         
           for (let i = m.p.length; i < 4; i++) wipe(i); const ease = Math.exp(-dt * 14); for (const o of [m.ball, ...m.p]) { o.ox *= ease; o.oy *= ease; }
           m.p.forEach((p, i) => { const face = p.cheer > 0 ? Math.PI : p.s > 0 ? -Math.PI / 2 - .62 : Math.PI / 2 + .62; pose(i, p, face, dt); }); const b = m.ball; ball.position.set(b.x + b.ox, b.y + b.oy, 0); ball.rotation.z = b.spin; trail.unshift([b.x + b.ox, b.y + b.oy]); trail.length = Math.min(trail.length, 9); tail.forEach((s, i) => { const q = trail[i]; s.visible = b.fire > 0 && !!q; if (s.visible) { s.position.set(q[0], q[1], .05); s.scale.setScalar(1.5 - i * .13); s.material.opacity = .9 - i * .09; } });
           if (++tick % 2) people2(dt * 2); const need = Math.max(2 * Math.atan(3.1 / 13), 2 * Math.atan((HX + .55) / 13 / cam.aspect)) * 180 / Math.PI; cam.fov = Math.min(70, need); cam.updateProjectionMatrix(); camX += ((b.x + b.ox) * .06 - camX) * Math.min(1, dt * 3); cam.position.set(camX, 2.9, 13); cam.lookAt(camX * .6, 2.5, 0); r.render(scene, cam);
         },
-        dispose() { for (const q of men) q?.f.dispose(); r.dispose(); r.forceContextLoss?.(); r.domElement.remove(); }
+        dispose() { if (Quality.live === sharp) Quality.live = null; for (const q of men) q?.f.dispose(); r.dispose(); r.forceContextLoss?.(); r.domElement.remove(); }
       };
     };
 
@@ -199,7 +199,7 @@ GAMES.push({
     const calm = () => { if (m) for (const p of m.p) { p.left = p.right = false; Object.assign(p.in, { x: 0, jump: false, kick: false, power: false }); } };
     const pause = () => {
       if (phase !== 'play' || !stage) return; calm(); if (!online) phase = 'pause'; ui.mid.hidden = false;
-      GameMenu.fill(ui.mid, { title: online ? 'Menu' : 'Paused', note: online ? 'The match keeps going' : `${m.score[0]} : ${m.score[1]}`, rows: [GameMenu.voices()], go: () => { ui.mid.hidden = true; if (phase === 'pause') { phase = 'play'; last = clockAt = performance.now(); } }, leave: () => quit() });
+      GameMenu.fill(ui.mid, { title: online ? 'Menu' : 'Paused', note: online ? 'The match keeps going' : `${m.score[0]} : ${m.score[1]}`, rows: [...GameMenu.graphics(), GameMenu.voices()], go: () => { ui.mid.hidden = true; if (phase === 'pause') { phase = 'play'; last = clockAt = performance.now(); } }, leave: () => quit() });
     };
     const frame = ms => {
       if (!stage) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)); last = ms; advance(); if (!stage) return; if (phase === 'over') for (const p of m.p) p.cheer = Math.max(0, p.cheer - dt);

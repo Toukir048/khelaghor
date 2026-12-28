@@ -22,10 +22,11 @@ const Store = {
 };
 Store.load();
 
-// How much the 3D games draw: 0 low, 1 medium, 2 high. "auto" looks at the device and steps down when a game stays slow.
+// How much the 3D games draw: 0 low, 1 medium, 2 high. The first choice comes from the device; after that only the player changes it. It never goes down by itself.
 const Quality = {
   NAMES: ['Low', 'Medium', 'High'], touch: matchMedia('(pointer:coarse)').matches,
-  get pick() { const p = Store.get('gfx', Store.get('fast', false) ? 1 : 'auto'); return [0, 1, 2].includes(p) ? p : 'auto'; },
+  live: null,   // the running 3D game puts its own way to change the sharpness here
+  set(n) { Store.set('gfx', n); this.live?.(); },
   get gpu() {
     if (this.chip === undefined) try { const g = document.createElement('canvas').getContext('webgl'), i = g.getExtension('WEBGL_debug_renderer_info'); this.chip = String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch { this.chip = ''; }
     return this.chip;
@@ -36,14 +37,34 @@ const Quality = {
     if (mem <= 3 || cores <= 4 && mem < 8 || /Mali-(4|T|G31|G51|G52)|PowerVR|Adreno.*? ([1-5]\d\d|6[01]\d)\b|SwiftShader/i.test(gpu)) return 0;
     return mem > 4 && /Adreno.*? (7[3-9]\d|8\d\d)\b|Immortalis|Mali-G7(10|15|20|25|8)\b|Apple/i.test(gpu) ? 2 : 1;   // High only for chips known to be strong
   },
-  get level() { return this.pick === 'auto' ? Math.min(this.guess, Store.get('gfxAuto', 2)) : this.pick; },
+  get level() { const p = Store.get('gfx', null); return [0, 1, 2].includes(p) ? p : this.own ??= this.guess; },
+  // picture points for each point of the screen
+  get ratio() { return Math.min(window.devicePixelRatio || 1, [1, 1.35, 2][this.level]); },
   get fast() { return this.level < 2; },
   get low() { return this.level < 1; },
-  next() { const l = ['auto', 0, 1, 2]; Store.set('gfx', l[(l.indexOf(this.pick) + 1) % 4]); },
-  tooSlow() { if (this.pick === 'auto' && !this.told && this.level) { this.told = true; Store.set('gfxAuto', this.level - 1); } },   // from the next match on
   // The full material on good devices, a much cheaper one on low.
   mat(o = {}) { if (!this.low) return new THREE.MeshStandardMaterial(o); const { roughness, metalness, envMapIntensity, roughnessMap, metalnessMap, normalMap, bumpMap, bumpScale, envMap, ...rest } = o; return new THREE.MeshLambertMaterial(rest); }
 };
+
+// How many pictures a second the games draw. Every requestAnimationFrame of the page goes through here, so one choice holds for all games.
+const Frames = (() => {
+  const raw = window.requestAnimationFrame.bind(window), STEPS = [30, 60, 90, 120], phone = window.SquadPhone; let wait = new Map(), id = 0, on = false, next = 0, last = 0, gap = 1000 / 60, seen = 60, n = 0, since = 0, sign = null;
+  const tick = t => {
+    const d = t - last; last = t; if (d > 2 && d < 60) gap += (d - gap) * .08; const want = 1000 / F.pick;
+    if (document.body?.classList.contains('ingame') && want > gap * 1.06) { if (t < next - 3) { raw(tick); return; } next = Math.max(next + want, t + want * .5); }
+    const l = [...wait.values()]; wait.clear(); on = false; n++; if (t - since > 1000) { F.now = Math.round(n * 1000 / (t - since)); n = 0; since = t; if (sign?.isConnected) sign.textContent = F.now + ' FPS'; }
+    for (const f of l) try { f(t); } catch (e) { setTimeout(() => { throw e; }); }
+  };
+  window.requestAnimationFrame = f => { wait.set(++id, f); if (!on) { on = true; raw(tick); } return id; }; window.cancelAnimationFrame = i => { wait.delete(i); };
+  // the fastest the screen can do: the app knows it, a browser has to be timed
+  { const l = []; let p = 0; const time = t => { if (p) l.push(t - p); p = t; if (l.length < 40) raw(time); else { l.sort((a, b) => a - b); seen = Math.round(1000 / l[12]); } }; raw(time); }
+  const F = {
+    now: 0, get max() { let m = 0; try { m = phone?.rate?.() || 0; } catch { /* an older app */ } return Math.max(60, Math.min(120, m || seen)); },
+    get list() { return STEPS.filter(f => f <= F.max + 3); }, get pick() { const l = F.list, p = Store.get('fps', 60); return l.includes(p) ? p : Math.min(p, l[l.length - 1]); },
+    set(f) { Store.set('fps', f); F.tell(); }, tell() { try { phone?.frames?.(F.pick); } catch { /* an older app */ } },
+    get meter() { return Store.get('fpsmeter', false); }, set meter(v) { Store.set('fpsmeter', v); if (sign) sign.hidden = !v; }, sign(box) { sign = document.createElement('span'); sign.className = 'fpsmeter'; sign.hidden = !F.meter; box.append(sign); }
+  }; F.tell(); return F;
+})();
 const GAMES = [];
 
 // Canvas sized in game units, sharp on high-density screens.

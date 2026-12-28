@@ -36,7 +36,7 @@ const Arena = {
     a.by = (x, y) => a.turned ? [y, -x] : [x, y];            // same for a movement
     el.addEventListener('pointerdown', e => { if (e.target.closest?.('.pad') && Store.get('buzz', true)) try { navigator.vibrate?.(9); } catch { /* no motor */ } }, true);
     put(); if (a.turned) { el.style.opacity = 0; const from = performance.now(), wait = setInterval(() => { if (!a.turned || performance.now() - from > 800) { clearInterval(wait); el.style.opacity = ''; } }, 60); }   // no sideways flash before the phone has turned
-    Talk.stage(el); Arena.hold(); let wasFull = false; const back = () => { if (document.fullscreenElement) wasFull = true; else if (wasFull && Arena.touch) { wasFull = false; Arena.hold(); } };   // full screen was swiped away: the next touch brings it back
+    Talk.stage(el); Frames.sign(el); Arena.hold(); let wasFull = false; const back = () => { if (document.fullscreenElement) wasFull = true; else if (wasFull && Arena.touch) { wasFull = false; Arena.hold(); } };   // full screen was swiped away: the next touch brings it back
     el.addEventListener('pointerup', back); addEventListener('resize', fit); addEventListener('orientationchange', fit); late = setInterval(fit, 500);
     a.close = () => { clearInterval(late); clearTimeout(waiting); removeEventListener('resize', fit); removeEventListener('orientationchange', fit); el.remove(); document.body.classList.remove('inplay'); Arena.free(); };
     return a;
@@ -53,6 +53,11 @@ const GameMenu = (() => {
     // On or off.
     flip(label, on, set) { const b = btn('', () => { on = !on; set(on); b.setAttribute('aria-checked', on); }, 'gmflip'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', !!on); b.setAttribute('aria-label', label); return row(label, b); },
     voices() { return this.flip('Voices', Voices.on, on => { if (Voices.on !== on) Voices.button().click(); }); },
+    // sharpness and pictures a second, in the middle of a match
+    graphics() {
+      const from = Quality.level, note = el('p', { className: 'gmrow all gmnote', hidden: true, textContent: 'The picture is sharper or lighter now. Shadows and plants follow the next time you open the game.' });
+      return [this.pick('Quality', Quality.NAMES, Quality.level, i => { Quality.set(i); note.hidden = i === from; }, 'all'), this.pick('FPS', Frames.list.map(String), Frames.list.indexOf(Frames.pick), i => Frames.set(Frames.list[i]), 'all'), note, this.flip('Show FPS', Frames.meter, on => { Frames.meter = on; })];
+    },
     act(label, text, run) { const b = btn(text, () => run(b)); return row(label, b); },
     wide: node => el('div', { className: 'gmrow all' }, node),
     fill(box, { title = 'Menu', note = '', rows = [], go, back = 'Continue', leave, out = 'Leave' }) {

@@ -5,7 +5,7 @@ function createTDMView(world, cpp, stage) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
   const renderer = cpp ? { domElement: Engine.canvas, shadowMap: {}, info: { reset() {}, render: { calls: 0, triangles: 0 } }, setPixelRatio(k) { this.k = k; }, setSize(w, h) { Engine.size(Math.max(1, Math.round(w * this.k)), Math.max(1, Math.round(h * this.k))); }, render() {}, clearDepth() {}, dispose() {} } : stage || new T.WebGLRenderer({ antialias: !Quality.fast, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * Store.get('bright', 100) / 100; renderer.shadowMap.enabled = true; renderer.shadowMap.type = Quality.low ? T.BasicShadowMap : Quality.fast ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
-  const fast = Quality.fast, low = Quality.low; let ratio = cpp || stage ? Math.min(devicePixelRatio, low ? 1 : fast ? stage ? 1.15 : 1.25 : 2) : low ? Math.min(devicePixelRatio, .85) : fast ? Math.min(devicePixelRatio, 1.1) : Math.min(devicePixelRatio, 2);
+  const fast = Quality.fast, low = Quality.low; let ratio = Quality.ratio;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, !world && TDM.shown === 3 ? 420 : 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); if (!cpp && !stage) Surfaces.sky(renderer, scene); if (Quality.low && !cpp && !world && TDM.shown === 3) { camera.far = 125; camera.updateProjectionMatrix(); scene.fog.near = 34; scene.fog.far = 112; scene.children.find(o => o.renderOrder === -1).scale.multiplyScalar(.5); }
   scene.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .12));
   const sun = new T.DirectionalLight('#ffe2bd', 4.3); sun.position.set(-26, 38, 22); sun.castShadow = true; sun.shadow.mapSize.setScalar(fast ? 1024 : phone ? 2048 : 4096);
@@ -220,8 +220,8 @@ function createTDMView(world, cpp, stage) {
     c.seen = true; c.g.position.set(s.x, s.y, s.z); const t = performance.now() / 1000 + s.id; c.g.rotation.set(Math.sin(t * 1.3) * .05, s.yaw, Math.sin(t) * .07);
   };
 
-  let green = null, frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
-  const dome = scene.children.find(o => o.renderOrder === -1 && o.isMesh); let slow = 0, late = 1 / 60, since = 0, calm = 0, sorry = 0, top = ratio, reach = low ? 0 : fast ? .55 : 1; if (!world && !cpp) Land.reach = 1;
+  let green = null, frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); }, sharp = () => { ratio = Quality.ratio; size(W, H); if (cpp) { reach = [0, .55, 1][Quality.level]; Engine.look(reach, !low, glow); } }; Quality.live = sharp;
+  const dome = scene.children.find(o => o.renderOrder === -1 && o.isMesh); let reach = low ? 0 : fast ? .55 : 1; if (!world && !cpp) Land.reach = 1;
   const bodyOf = f => { let m; f.root.traverse(o => { if (o.isSkinnedMesh) m = o; }); return m; }, glow = 1.7 * Store.get('bright', 100) / 100, spot = V(0, 0, 0);
   if (cpp) { if (!Engine.dressed) Engine.dress(People.CAST.soldiers.map(p => bodyOf(People.make(p.id, '#ffffff'))), GUN, THIN); Engine.look(reach, !low, glow); }
   // Everything that moves goes to the engine: posed soldiers with their weapons, grenades, name tags and my own arms.
@@ -244,9 +244,7 @@ function createTDMView(world, cpp, stage) {
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {
-      dome?.position.copy(camera.position); if (!cpp) Surfaces.wind.value = performance.now() / 1000; if (!world && !cpp && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
-      // The picture gets coarser when frames come late, and finer again when they have been on time for a while. If that is not enough, plants and rocks near you get simpler too.
-      const least = stage ? low ? .75 : .85 : low ? .5 : fast ? .65 : phone ? .85 : 1; late += ((Math.min(dt, .1)) - late) * .05; if (++since > 40) { if (late > .0235) { since = 0; calm = 0; if (ratio > least + .02) { top = Math.max(least, ratio * .94); ratio = Math.max(least, ratio * (late > .034 ? .78 : .88)); size(W, H); } else if (cpp && reach > .05) Engine.look(reach = Math.max(0, reach - .3), !low, glow); else if (!world && !cpp && Land.reach > .4) Land.reach -= .3; else if (++sorry > 3) Quality.tooSlow(); } else if (late < .0182 && ratio < top - .03) { if (++calm > 420) { calm = 0; since = 0; ratio = Math.min(top, ratio * 1.1); size(W, H); } } else calm = 0; }
+      dome?.position.copy(camera.position); if (!cpp) Surfaces.wind.value = performance.now() / 1000; if (!world && !cpp && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
       for (const q of men.values()) q.seen = false; for (const s of list) { pose(s, dt); if (s.chute || chutes.size) canopy(s, dt); } if (!list.length) { for (const c of chutes.values()) scene.remove(c.g); chutes.clear(); } for (const [id, q] of men) if (!q.seen) { drop(q); men.delete(id); }
       if (cpp) return send(nades, dt);
       balls.forEach((b, i) => { const n = nades[i]; b.visible = !!n; if (n) b.position.set(n[1], n[2], n[3]); });
@@ -255,6 +253,6 @@ function createTDMView(world, cpp, stage) {
       bt += dt; if (bt > .28) fire2.visible = false; else { fire2.scale.setScalar(2 + bt * 22); fire2.material.opacity = 1 - bt / .28; }
       renderer.info.reset(); renderer.render(scene, camera, dt); if (shown1 && !shown1.hide) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, eyeCam); renderer.autoClear = true; }
     },
-    dispose() { if (cpp) { for (const q of men.values()) drop(q); men.clear(); renderer.domElement.remove(); Engine.rest(); return; } renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
+    dispose() { if (Quality.live === sharp) Quality.live = null; if (cpp) { for (const q of men.values()) drop(q); men.clear(); renderer.domElement.remove(); Engine.rest(); return; } renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
   };
 }
