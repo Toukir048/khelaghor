@@ -3,7 +3,7 @@ GAMES.push({
   icon: '<path d="M6 34V15q0-3 3-3h22q3 0 3 3v19z" fill="#b8863f"/><path d="M6 20h28v3H6zM6 29h28v3H6z" fill="#8a5f28"/><circle cx="15" cy="18" r="4" fill="#fff"/><circle cx="25" cy="18" r="4" fill="#fff"/><circle cx="16" cy="18.5" r="1.9" fill="#23102b"/><circle cx="26" cy="18.5" r="1.9" fill="#23102b"/>',
   summary: () => `Won ${Store.get('hide.stats', {}).w || 0}`,
   mount(root, api) {
-    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls }), touch = Arena.touch;
+    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn, touch = Arena.touch;
     const BOTS = ['Moyna', 'Tiya', 'Doel', 'Shalik', 'Baaz', 'Kokil'], MAX = 6, KIND = k => HideMaps.KINDS[k], now = () => performance.now() / 1000;
     const poster = el('div', { className: 'poster' }), panel = el('div', { className: 'lobby pick' }); root.append(poster, panel);
     let mapN = Store.get('hide.map', 0), step = 0, phase = 'menu', view = null, stage = null, shell = null, dead = false, raf = 0, last = 0, loadText = 'Loading', name = String(Store.get('hide.name', Store.get('tdm.name', ''))).slice(0, 12); if (!(mapN >= 0 && mapN < 4)) mapN = 0;   // 3: random map
@@ -16,8 +16,10 @@ GAMES.push({
     const show = (pick, ...kids) => { panel.hidden = false; panel.classList.toggle('pick', pick); panel.classList.remove('see'); panel.replaceChildren(...kids); };
     const menu = (msg = '') => {
       phase = 'menu'; stats(); maps(); if (step === 1) return net(msg);
-      show(true, el('p', { className: 'note', textContent: msg || loadText }), el('span', { className: 'gap' }), el('div', { className: 'row' }, btn('Change character', dressUp)), btn('Play with friends', () => { step = 1; menu(); }, 'main'), btn('Practice with bots', () => { if (view) practice(); }));
+      show(true, el('p', { className: 'note', textContent: msg || loadText }), el('span', { className: 'gap' }), el('div', { className: 'row' }, btn('Change character', dressUp)), btn('Play with friends', () => { step = 1; menu(); }, 'main'), UI.big('Practice with bots', () => ready(() => practice())));
     };
+    // pressed before the 3D parts are here: the wish is kept and carried out as soon as they are
+    let wish = null; const ready = f => { if (view) return f(); wish = f; phase = 'load'; show(false, el('strong', { textContent: 'Hide and seek' }), UI.wait('Getting the game ready'), btn('Cancel', () => { wish = null; menu(); })); }, granted = () => { const f = wish; wish = null; f?.(); };
     const dressUp = async () => { try { await Loader.file('studio'); } catch { return; } cancelAnimationFrame(raf); Studio.open(() => { if (!dead && !stage) { menu(); look(); } }); };
     const net = msg => {
       const my = el('input', { id: 'hide-name', maxLength: 12, value: name, placeholder: 'Your name', autocomplete: 'off' }), code = el('input', { id: 'hide-code', maxLength: 5, placeholder: 'Room code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: invited, className: 'code' }), note = el('p', { className: 'note', textContent: msg || loadText }); note.setAttribute('role', 'status');
@@ -26,7 +28,7 @@ GAMES.push({
     };
     const quit = (msg = '') => { room?.close(); room = null; online = false; stopClock?.(); stopClock = null; sim = null; close(); menu(typeof msg === 'string' ? msg : ''); look(); };
     const connect = code => {
-      if (!view) return; room?.close(); phase = 'wait'; show(false, el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit())); points.clear(); turn = 0;
+      if (!view) return ready(() => connect(code)); room?.close(); phase = 'wait'; show(false, el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit())); points.clear(); turn = 0;
       room = Room.open({ prefix: 'squadplay-hide-', code, max: MAX, card: { name, look: Wardrobe.code(mine0()) }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data, left(id) { sim?.leave(id); } } }); maps();
     };
     const lobby = () => {
@@ -304,7 +306,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
     const look = () => { if (!view || stage || dead) return; const n = mapN > 2 ? 0 : mapN; if (shownMap !== n || map) { shownMap = n; map = null; const m = HideMaps.build(n, 7); TDM.world(m.boxes, m.HX, m.HZ); view.scene2.lay(m); } view.size(poster.clientWidth, poster.clientHeight); cancelAnimationFrame(raf); last = performance.now(); const go = ms => { if (stage || dead) return; raf = requestAnimationFrame(go); if (ms - last < 40) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; const l = party(), a = Math.sin(ms / 4200) * (l.length > 1 ? .16 : .45), d = 3.5 + (l.length - 1) * .55; view.look([Math.sin(a) * d, 1.3, Math.cos(a) * d], a, -.03, 42); view2.mood(null); view.scene.userData.eye = { x: 0, z: 0 }; view2.people(l, dt); view.draw([], [], dt); }; raf = requestAnimationFrame(go); };
     const size = new ResizeObserver(() => { if (view && !stage) view.size(poster.clientWidth, poster.clientHeight); });
     const invited = (/^#hide-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => room?.close(); if (invited) step = 1; addEventListener('pagehide', bye); menu();
-    (async () => { try { await Promise.all([People.libs(), Avatar.load(LOD, [])]); await Surfaces.load(['worn', 'plaster', 'tile', 'steel', 'concrete', 'crate', 'yard'], ['sky']); if (dead) return; loadText = ''; const t = panel.querySelector('.note'); if (t) t.textContent = ''; const stage3 = Stage.can ? await Stage.make() : null; if (dead) { stage3?.dispose(); return; } view = createTDMView(world, false, stage3); view.scene2 = view2; view.camera.far = 30; view.camera.updateProjectionMatrix(); poster.append(view.canvas); size.observe(poster); look(); } catch (e) { console.error(e); if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } })();
+    (async () => { try { await Promise.all([People.libs(), Avatar.load(LOD, [])]); await Surfaces.load(['worn', 'plaster', 'tile', 'steel', 'concrete', 'crate', 'yard'], ['sky']); if (dead) return; loadText = ''; const t = panel.querySelector('.note'); if (t) t.textContent = ''; const stage3 = Stage.can ? await Stage.make() : null; if (dead) { stage3?.dispose(); return; } view = createTDMView(world, false, stage3); view.scene2 = view2; view.camera.far = 30; view.camera.updateProjectionMatrix(); poster.append(view.canvas); size.observe(poster); look(); granted(); } catch (e) { console.error(e); wish = null; if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } })();
     return { pause: calm, destroy() { room?.close(); room = null; stopClock?.(); removeEventListener('pagehide', bye); if (view) close(); dead = true; size.disconnect(); cancelAnimationFrame(raf); view?.dispose(); view = null; TDM.world(); } };
   }
 });

@@ -1,7 +1,12 @@
 // Small helpers for the sheets, and the player on this device: name, picture and level.
 const UI = {
   el(t, p = {}, ...k) { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; },
-  btn: (text, onclick, cls = '') => UI.el('button', { type: 'button', textContent: text, onclick, className: cls }),
+  // A button shows that it is working as long as its job runs, and cannot be pressed twice meanwhile.
+  btn(text, onclick, cls = '') { const b = UI.el('button', { type: 'button', textContent: text, className: cls }); if (onclick) b.onclick = e => { if (!b.classList.contains('busy')) UI.busy(b, onclick.call(b, e)); }; return b; },
+  busy(b, job) { if (typeof job?.then !== 'function') return job; const t = setTimeout(() => { b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); }, 90), end = () => { clearTimeout(t); clearTimeout(stop); b.classList.remove('busy'); b.removeAttribute('aria-busy'); }, stop = setTimeout(end, 25000); job.then(end, end); return job; },
+  // for work that keeps the phone busy: the spinner is on the screen before it begins
+  big: (text, f, cls = '') => UI.btn(text, f && (async e => { await new Promise(r => { const t = setTimeout(r, 160); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }); return f(e); }), cls),
+  wait: text => { const p = UI.el('p', { className: 'linking', textContent: text }); p.setAttribute('role', 'status'); return p; },
   // a framed panel with its title set into the top line
   panel: (title, ...rows) => UI.el('fieldset', { className: 'frame' }, ...(title ? [UI.el('legend', { textContent: title })] : []), ...rows),
   row(label, ...right) { const r = UI.el('div', { className: 'line' }, UI.el('span', {}, ...[].concat(label)), UI.el('div', {}, ...right)); return r; },

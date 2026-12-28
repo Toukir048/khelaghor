@@ -45,7 +45,7 @@ const Arena = {
 
 // The small menu inside a running game: one line for each setting, Leave and Continue at the bottom. All games use it.
 const GameMenu = (() => {
-  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn;
   const row = (label, control, cls = '') => el('div', { className: 'gmrow ' + cls }, el('span', { textContent: label }), control);
   return {
     // One of a few choices, side by side.

@@ -42,7 +42,7 @@ const Voices = (() => {
 
   let box = null;
   const open = getAudio => {
-    if (box) return; const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+    if (box) return; const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn;
     const note = el('p', { className: 'vnote' }), rows = el('div', { className: 'vrows' }); note.setAttribute('role', 'status'); let rec = null, playing = null;
     const say = t => { note.textContent = t; }, ac = () => { const a = getAudio(); if (!a) say('Turn the sound on first.'); return a; };
     const play = a => { const c = ac(); if (!c) return; try { playing?.stop(); } catch { /* ended */ } const s = playing = c.createBufferSource(); s.buffer = buffer(c, a); s.connect(c.destination); s.start(); };

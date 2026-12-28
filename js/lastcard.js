@@ -2,7 +2,7 @@ GAMES.push({
   id: 'lastcard', name: 'Last Card', tab: 'Cards', hint: '',
   summary: () => `Won ${Store.get('lastcard.stats', {}).w || 0}`,
   mount(root, api) {
-    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn;
     const WAIT = 15000, STEP = 230, AIR = 1200, MATCH = 300000, SAY = ['Hi!', 'Nice one!', 'Oh no!', 'Hurry up', 'Sorry!', 'Good game'], PLACE = { 1: [[0, -.46]], 2: [[-.37, -.32], [.37, -.32]], 3: [[-.42, -.15], [0, -.485], [.42, -.15]] }, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, box = el('div', { className: 'lc' }), seats = el('div', { className: 'lcseats' }), ring = el('div', { className: 'lcring' }), deck = el('button', { type: 'button', className: 'lccard lcdeck' }), pile = el('div', { className: 'lcpile' }), hand = el('div', { className: 'lchand' }), acts = el('div', { className: 'lcacts' }), ask = el('div', { className: 'lcask', hidden: true }), panel = el('div', { className: 'lobby' }), told = el('p', { className: 'sr' });
     let s = null, v = null, room = null, online = false, me = 0, phase = 'menu', no = 0, dead = false, timer = 0, due = 0, dueFor = -1, until = 0, cover = false, solo = true, paused = false, endAt = 0, turnEnd = 0, tipText = '', said = 0;
     told.setAttribute('aria-live', 'polite'); hand.setAttribute('role', 'group'); hand.setAttribute('aria-label', 'Your cards');

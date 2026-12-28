@@ -3,7 +3,7 @@ GAMES.push({
   icon: '<circle cx="15" cy="14" r="10" fill="#c48a62"/><path d="M5 12a10 10 0 0 1 20 0q-10-6-20 0z" fill="#23102b"/><circle cx="12" cy="15" r="1.5" fill="#23102b"/><circle cx="19" cy="15" r="1.5" fill="#23102b"/><path d="M7 26h16v12H7z" fill="#e2352b"/><circle cx="31" cy="28" r="8" fill="#fff" stroke="#23102b" stroke-width="1.5"/><path d="M31 24l4 3-1.5 4.500h-5L27 27z" fill="#23102b"/>',
   summary: () => `Won ${Store.get('head.stats', {}).w || 0}`,
   mount(root, api) {
-    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn;
     const CAST = People.CAST.players, LEVELS = { Easy: { think: .42, miss: .95, speed: .62 }, Normal: { think: .26, miss: .55, speed: .8 }, Hard: { think: .07, miss: .1, speed: 1 } }, SHIRT = ['#5b9bff', '#ff7a45'], TIME = 90;
     const HX = 7.2, GOALH = 2.75, GOALX = HX - .95, BALL = .29, HEAD = .31, GRAV = 15.5;      // metres; the goal mouth is at GOALX
     const poster = el('div', { className: 'poster' }), panel = el('div', { className: 'lobby pick' }); root.append(poster, panel);
@@ -17,7 +17,7 @@ GAMES.push({
     const menu = (msg = '') => {
       phase = 'menu'; stats(); levels(); if (step === 2) return net(msg);
       const row = el('div', { className: 'cast' }, ...CAST.map((p, i) => { const b = btn(p.name, () => { who[step] = i; Store.set(step ? 'head.who2' : 'head.who', i); for (const q of row.children) q.setAttribute('aria-pressed', q === b); People.say(api.audio(), p.sex, 'kick', { rank: 3, gap: 0 }); }); b.setAttribute('aria-pressed', i === who[step]); return b; }));
-      const go = (text, d) => btn(text, () => { if (!view) return; duo = d; online = false; begin(line()); }, 'main');
+      const go = (text, d) => UI.big(text, () => ready(() => { duo = d; online = false; begin(line()); }), 'main');
       const foot = step ? [el('div', { className: 'row' }, btn('Back', () => { step = 0; menu(); }), go('Start', true))] : [el('div', { className: 'row' }, go('1 player', false), btn('2 players', () => { step = 1; if (who[1] === who[0]) who[1] = (who[0] + 1) % 4; menu(); }, 'main')), btn('Play online with friends', () => { step = 2; menu(); })];
       show(true, el('strong', { textContent: step ? 'Second player' : 'Choose your player' }), el('p', { className: 'note', textContent: msg || loadText }), el('span', { className: 'gap' }), row, ...foot);
     };
@@ -27,8 +27,10 @@ GAMES.push({
       show(false, el('strong', { textContent: 'Online header soccer' }), el('span', { textContent: 'You play as ' + CAST[who[0]].name }), el('label', { htmlFor: 'head-name', textContent: 'Name' }), me, btn('Create room', () => { keep(); connect(''); }, 'main'), el('label', { htmlFor: 'head-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, code, btn('Join', go)), btn('Back', () => { step = 0; menu(); }), note);
     };
     const quit = (msg = '') => { room?.close(); room = null; online = false; stopClock?.(); stopClock = null; close(); m = null; menu(msg); idle(); };
+    // pressed before the 3D parts are here: the wish is kept and carried out as soon as they are
+    let wish = null; const ready = f => { if (view) return f(); wish = f; phase = 'load'; show(false, el('strong', { textContent: 'Header Soccer' }), UI.wait('Getting the game ready'), btn('Cancel', () => { wish = null; menu(); })); }, granted = () => { const f = wish; wish = null; f?.(); };
     const connect = code => {
-      if (!view) return; room?.close(); phase = 'wait'; show(false, el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit()));
+      if (!view) return ready(() => connect(code)); room?.close(); phase = 'wait'; show(false, el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit()));
       room = Room.open({ prefix: 'squadplay-head-', code, card: { name, who: who[0] }, on: {
         ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data, left(id) { const p = online && m?.p.find(q => q.id === id); if (p) { p.bot = true; p.id = -1; Object.assign(p.in, { x: 0, jump: false, kick: false, power: false }); } }
       } });
@@ -206,7 +208,7 @@ GAMES.push({
     };
     const idle = () => { cancelAnimationFrame(raf); last = performance.now(); const go = ms => { if (stage || dead || !view) return; raf = requestAnimationFrame(go); if (ms - last < 33) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; view.menu(dt); }; raf = requestAnimationFrame(go); };
     const watch = new ResizeObserver(() => { if (view && !stage) view.size(poster.clientWidth, poster.clientHeight); });
-    (async () => { try { await People.libs(); await Surfaces.load(['grass']); if (dead) return; await People.load(CAST, (n, all) => { loadText = n < all ? `Loading players ${n} of ${all}` : ''; const t = panel.querySelector('.note'); if (t) t.textContent = loadText; }); if (dead) return; view = build(); poster.append(view.canvas); view.size(poster.clientWidth, poster.clientHeight); watch.observe(poster); idle(); } catch (e) { console.error(e); if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } })();
+    (async () => { try { await People.libs(); await Surfaces.load(['grass']); if (dead) return; await People.load(CAST, (n, all) => { loadText = n < all ? `Loading players ${n} of ${all}` : ''; const t = panel.querySelector('.note'); if (t) t.textContent = loadText; }); if (dead) return; view = build(); poster.append(view.canvas); view.size(poster.clientWidth, poster.clientHeight); watch.observe(poster); idle(); granted(); } catch (e) { console.error(e); wish = null; if (!dead) menu('The 3D players did not load. Check your internet and open the game again.'); } })();
     const invited = (/^#headball-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => { room?.close(); }; if (invited) step = 2; addEventListener('pagehide', bye); menu();
     return { pause() { online ? calm() : pause(); }, destroy() { room?.close(); room = null; stopClock?.(); removeEventListener('pagehide', bye); close(); dead = true; watch.disconnect(); cancelAnimationFrame(raf); view?.dispose(); view = null; } };
   }

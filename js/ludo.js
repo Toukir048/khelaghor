@@ -3,7 +3,7 @@ GAMES.push({
   icon: '<rect x="3" y="3" width="34" height="34" rx="6" fill="#fff"/><path d="M3 9a6 6 0 0 1 6-6h7v13H3z" fill="#1c9c4c"/><path d="M24 3h7a6 6 0 0 1 6 6v7H24z" fill="#f6b616"/><path d="M3 24h13v13H9a6 6 0 0 1-6-6z" fill="#dc2f2f"/><path d="M24 24h13v7a6 6 0 0 1-6 6h-7z" fill="#2468dc"/><circle cx="20" cy="20" r="3.500" fill="#11294a"/>',
   summary: () => `Won ${Store.get('ludo.stats', {}).w || 0}`,
   mount(root, api) {
-    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = UI.btn;
     const COLOR = LudoView.COLOR, W = LudoView.W, SEX = ['m', 'f', 'm', 'f'], WAIT = 30000, wide = el('div', { className: 'ludo' }), mid = el('div', { className: 'lboard' }), panel = el('div', { className: 'lobby' });
     let kind = Store.get('ludo.kind', 'ludo') === 'snake' ? 'snake' : 'ludo', quick = !!Store.get('ludo.quick', false), name = String(Store.get('ludo.name', Store.get('tdm.name', ''))).slice(0, 12), bots = true;
     let s = null, room = null, online = false, view = 0, phase = 'menu', timer = 0, raf = 0, animAt = 0, animFor = 0, was = null, sel = 0, no = 0, dead = false, tickN = -1;

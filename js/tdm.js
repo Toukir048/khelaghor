@@ -5,7 +5,7 @@ GAMES.push({
   mount(root, api) {
     const PREFIX = 'squadplay-tdm-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', BOTS = ['Shaheen', 'Baaz', 'Doel', 'Tiya', 'Moyna', 'Kokil', 'Shalik', 'Eagle', 'Chil', 'Tuntuni', 'Kobutor', 'Machranga', 'Fingey', 'Babui', 'Payra', 'Shokun', 'Bok', 'Pecha', 'Dahuk', 'Kak'], TEAMS = ['Blue', 'Orange'], touch = matchMedia('(pointer:coarse)').matches;
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-    const btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+    const btn = UI.btn;
     const poster = el('div', { className: 'poster' }), panel = el('div', { className: 'lobby' }); root.append(poster, panel);
     let loadText = 'Loading players';
     let peer = null, links = [], hostLink = null, isHost = false, me = 0, code = '', phase = 'menu';       // menu, wait, lobby, play, over
@@ -37,9 +37,9 @@ GAMES.push({
       room.oninput = () => { room.value = room.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
       const keep = () => { name = cleanName(who.value); Store.set('tdm.name', name); }, go = () => { keep(); if (room.value.length !== 5) { note.textContent = 'The code has 5 letters.'; room.focus(); return; } join(room.value); };
       room.onkeydown = e => { if (e.key === 'Enter') go(); };
-      show(el('strong', { textContent: TDM.MODES[mode] }), el('span', { textContent: 'Two teams, first to 40.' }), el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who, btn('Play with bots', () => { keep(); practice(); }, 'main'), btn('Create room', () => { keep(); create(); }), el('label', { htmlFor: 'tdm-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), btn('Change player', () => { picked = false; pick(); }), note);
+      show(el('strong', { textContent: TDM.MODES[mode] }), el('span', { textContent: 'Two teams, first to 40.' }), el('label', { htmlFor: 'tdm-name', textContent: 'Name' }), who, UI.big('Play with bots', () => { keep(); return practice(); }, 'main'), btn('Create room', () => { keep(); create(); }), el('label', { htmlFor: 'tdm-code', textContent: "Or join a friend's room" }), el('div', { className: 'row' }, room, btn('Join', go)), btn('Change player', () => { picked = false; pick(); }), note);
     };
-    const waiting = text => { panel.classList.remove('pick'); phase = 'wait'; show(el('strong', { textContent: text }), btn('Cancel', () => leave())); };
+    const waiting = text => { panel.classList.remove('pick'); phase = 'wait'; show(el('strong', { textContent: text }), UI.wait('Wait a moment'), btn('Cancel', () => leave())); };
     const lobby = () => {
       phase = 'lobby'; stats(); choices();
       const sides = el('div', { className: 'sides' }), mine = roster.find(p => p.id === me)?.team;
@@ -53,22 +53,16 @@ GAMES.push({
     const swap = (id, team) => { const p = roster.find(q => q.id === id); if (p) p.team = team ? 1 : 0; };
 
     /* ---- network: the room creator hosts, everyone else connects to them ---- */
-    const online = () => window.Peer ? Promise.resolve() : script('js/vendor/peerjs.min.js');
-    const peerOptions = () => ({ debug: 0, ...(window.SQUADPLAY_PEER || {}) });
     const talk = p => Talk.start({ peer: p, me: () => me, list: () => roster, teams: () => mode === 0 }), addr = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 80);
     const shut = () => { Talk.stop(); const p = peer; peer = null; links = []; hostLink = null; isHost = false; sim = null; seen = -1; roster = []; p?.destroy(); clock?.(); clock = null; close3d(); };
     const leave = msg => { shut(); code = ''; Cloud.at(null); menu(typeof msg === 'string' ? msg : ''); };
     const send = (l, m) => { if (l?.open) try { l.send(m); } catch { /* closing */ } };
     const all = m => { m.q = ++seq; for (const l of links) send(l, m); };
     const sendLobby = () => all({ t: 'l', r: roster.map(p => [p.id, p.name, p.team, p.pr]), bots, m: mode, mp: mapN }) || Talk.update();
-    const create = async (tries = 0) => {
-      shut(); waiting('Opening room'); const mine = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
-      try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
-      if (phase !== 'wait') return; const p = peer = new Peer(PREFIX + mine, peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('The room server did not answer. Try again.'); }, 15000);
-      p.on('open', () => { if (peer !== p || isHost) return; clearTimeout(limit); code = mine; Cloud.at(mine); isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun, who, pr: addr(p.id) }]; talk(p); startClock(); lobby(); });
-      p.on('connection', l => { if (peer === p) welcome(l); });
-      p.on('disconnected', () => { if (peer === p && !p.destroyed) setTimeout(() => { if (peer === p && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
-      p.on('error', e => { if (peer !== p) return; clearTimeout(limit); if (e.type === 'unavailable-id' && phase === 'wait' && tries < 4) return create(tries + 1); if (phase === 'wait') leave('Could not open a room. Check your internet and try again.'); });
+    const create = () => {
+      shut(); waiting('Opening room'); const p = peer = Link.host(PREFIX); Link.status('Opening the room');
+      p.on('open', () => { if (peer !== p || isHost) return; code = p.code; Cloud.at(code); isHost = true; me = 0; roster = [{ id: 0, name, team: 0, gun, who, pr: addr(p.peer.id) }]; talk(p.peer); startClock(); lobby(); });
+      p.on('connection', l => { if (peer === p) welcome(l); }); p.on('error', e => { if (peer === p && !isHost) leave(e.type === 'library' ? Link.why('library') : 'The room server did not answer. Try again.'); });
     };
     const welcome = l => {                                   // host side: a player knocks
       l.on('data', m => {
@@ -86,27 +80,25 @@ GAMES.push({
       l.on('close', () => drop(l)); l.on('error', () => drop(l));
     };
     const drop = l => { if (!links.includes(l)) return; links = links.filter(q => q !== l); try { l.close(); } catch { /* gone */ } roster = roster.filter(p => p.id !== l.pid); Talk.update(); sim?.leave(l.pid, bots); if (phase === 'lobby') { lobby(); sendLobby(); } };
-    const join = async c5 => {
-      shut(); waiting('Joining ' + c5); try { await online(); } catch { return leave('Could not load the online part. Check your internet.'); }
-      if (phase !== 'wait') return; const p = peer = new Peer(peerOptions()), limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('Could not reach that room. Try another network, such as Wi-Fi.'); }, 20000);
-      p.on('error', e => { if (peer !== p || phase !== 'wait') return; clearTimeout(limit); leave(e.type === 'peer-unavailable' ? 'No room with that code.' : 'Could not connect. Check your internet and try again.'); });
-      p.on('open', () => {
-        if (peer !== p || hostLink) return; const l = hostLink = p.connect(PREFIX + c5, { serialization: 'json' }); l.on('open', () => l.send({ t: 'hi', name, who }));
+    const join = c5 => {
+      shut(); waiting('Joining ' + c5); const p = peer = Link.join(PREFIX, c5), l = hostLink = p; let limit = 0; Link.status('Finding the room'); p.on('step', x => { if (peer === p && phase === 'wait') Link.status(x); });
+      p.on('error', e => { if (peer === p) leave(Link.why(e.type)); }); l.on('open', () => { l.send({ t: 'hi', name, who }); Link.status('Almost there'); limit = setTimeout(() => { if (peer === p && phase === 'wait') leave('The room did not answer. Try again.'); }, 12000); });
+      {
         l.on('data', m => {
           if (peer !== p || !m || typeof m !== 'object') return; heard = performance.now();
           if (m.t === 'no') { clearTimeout(limit); return leave(m.why === 'This room is full.' ? m.why : 'The match has already started.'); }
-          if (m.t === 'ok') { clearTimeout(limit); me = Number(m.id); code = c5; Cloud.at(c5); talk(p); startClock(); return; }
+          if (m.t === 'ok') { clearTimeout(limit); me = Number(m.id); code = c5; Cloud.at(c5); talk(p.peer); startClock(); return; }
           if (!(m.q > seen)) return; seen = m.q;             // messages can arrive out of order
           if (num(m.m) || num(m.mp) > 2) return leave('The host has an older version of the game. Ask them to update it.');
           if (m.t === 'l' && Array.isArray(m.r)) { const next = m.r.slice(0, 4).map(r => ({ id: Number(r[0]), name: cleanName(r[1]), team: r[2] ? 1 : 0, pr: addr(r[3]) })), rule = [mode, mapN].join(), was = (mapN = Math.max(0, Math.min(2, num(m.mp) | 0)), rule === [mode, mapN].join()), same = was && phase === 'lobby' && bots === !!m.bots && JSON.stringify(next) === JSON.stringify(roster); roster = next; bots = !!m.bots; Talk.update(); if (Engine.can) Engine.load(mapN).catch(() => {}); if (!same) { close3d(); lobby(); } }
           else if (m.t === 's' && Array.isArray(m.p) && Array.isArray(m.e) && Array.isArray(m.n) && Array.isArray(m.sc)) receive(m);
         });
-        const gone = () => { if (peer === p && phase !== 'menu') leave('The host left the room.'); }; l.on('close', gone); l.on('error', gone);
-      });
+        const gone = () => { if (peer === p && phase !== 'menu') leave('The host left the room.'); }; l.on('close', gone);
+      }
     };
     // The engine fetches a map when it is chosen; a match starts once it is there.
     const ready = async () => { if (!view?.cpp || Engine.at === mapN) return true; const was = phase; if (was === 'menu') waiting('Loading the map'); try { await Engine.load(mapN); } catch (e) { console.error(e); if (was === 'menu') leave('The map did not load. Check your internet and try again.'); else tell('The map did not load. Check your internet.'); return false; } return !dead && (was === 'menu' ? phase === 'wait' : phase === was); };
-    const practice = async () => { if (view?.cpp) { if (await ready()) practice1(); return; } if (view && TDM.shown !== mapN) { waiting('Loading the map'); setTimeout(() => { if (phase === 'wait') practice1(); }, 80); } else practice1(); };
+    const practice = async () => { if (!view) { if (failed) return leave('The 3D players did not load. Check your internet and open the game again.'); waiting('Getting the game ready'); const w = setInterval(() => { if (dead || phase !== 'wait') clearInterval(w); else if (view || failed) { clearInterval(w); phase = 'menu'; practice(); } }, 150); return; } if (view.cpp) { if (await ready()) practice1(); return; } if (TDM.shown !== mapN) { waiting('Loading the map'); setTimeout(() => { if (phase === 'wait') practice1(); }, 80); } else practice1(); };
     const practice1 = () => { shut(); isHost = true; me = 0; bots = true; roster = [{ id: 0, name, team: 0, gun, who }]; startClock(); begin(); };
     const nameOf = id => id < 0 ? 'The circle' : id >= 10 ? BOTS[(id - 10) % BOTS.length] : roster.find(p => p.id === id)?.name || 'Bot';
     const begin = () => {
