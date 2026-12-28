@@ -4,16 +4,16 @@ const CATALOG = (() => {
   return [
     { id: 'tdm', name: 'Fire Circle', art: 'c-tdm.webp', pads: true, files: [...battle, 'engine', 'tdm'], score: () => `${Store.get('tdm.stats', {}).k || 0} kills` },
     { id: 'cubes', name: 'Block Island', art: 'c-cubes.webp', pads: true, files: [...people, 'cubes-world', 'cubes-life', 'cubes-dragon', 'cubes-orders', 'blockman', 'cubes-view', 'cubes'], score: () => `${Store.get('cubes.stats', {}).b || 0} built` },
-    { id: 'hide', name: 'Hide and Seek', art: 'c-hide.webp', pads: true, files: [...battle, 'stage', 'wardrobe', 'avatar', 'hide-maps', 'hide-sim', 'hide'], score: won('hide.stats') },
-    { id: 'headball', name: 'Header Soccer', art: 'c-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },
-    { id: 'ludo', name: 'Ludo', art: 'c-ludo.svg', files: ['people', 'ludo-rules', 'ludo-view', 'ludo'], score: won('ludo.stats') },
-    { id: 'lastcard', name: 'Last Card', art: 'c-lastcard.webp', files: ['people', 'lastcard-rules', 'lastcard-view', 'lastcard'], score: won('lastcard.stats') },
-    { id: 'car', name: 'Highway Rush', art: 'c-car.svg', files: ['car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
-    { id: 'snake', name: 'Mango Snake', art: 'c-snake.svg', files: ['snake'], score: best('snake.best') },
-    { id: 'g2048', name: '2048', art: 'c-g2048.svg', files: ['2048'], score: best('2048.best') },
-    { id: 'memory', name: 'Memory Match', art: 'c-memory.svg', files: ['memory'], score: () => { const b = Store.get('memory.best.16', null); return b ? `Best ${b} moves` : 'Not played yet'; } },
-    { id: 'xo', name: 'Tic Tac Toe', art: 'c-xo.svg', files: ['xo'], score: won('xo.stats') },
-    { id: 'bricks', name: 'Brick Breaker', art: 'c-bricks.svg', files: ['bricks'], score: best('bricks.best') }
+    { id: 'hide', name: 'Hide and Seek', art: 'p-hide.webp', pads: true, files: [...battle, 'stage', 'wardrobe', 'avatar', 'hide-maps', 'hide-sim', 'hide'], score: won('hide.stats') },
+    { id: 'headball', name: 'Header Soccer', art: 'p-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },
+    { id: 'ludo', name: 'Ludo', art: 'p-ludo.webp', files: ['people', 'ludo-rules', 'ludo-view', 'ludo'], score: won('ludo.stats') },
+    { id: 'lastcard', name: 'Last Card', art: 'p-lastcard.webp', files: ['people', 'lastcard-rules', 'lastcard-view', 'lastcard'], score: won('lastcard.stats') },
+    { id: 'car', name: 'Highway Rush', art: 'i-car.webp', files: ['car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
+    { id: 'snake', name: 'Mango Snake', art: 'i-snake.webp', files: ['snake'], score: best('snake.best') },
+    { id: 'g2048', name: '2048', art: 'i-g2048.webp', files: ['2048'], score: best('2048.best') },
+    { id: 'memory', name: 'Memory Match', art: 'i-memory.webp', files: ['memory'], score: () => { const b = Store.get('memory.best.16', null); return b ? `Best ${b} moves` : 'Not played yet'; } },
+    { id: 'xo', name: 'Tic Tac Toe', art: 'i-xo.webp', files: ['xo'], score: won('xo.stats') },
+    { id: 'bricks', name: 'Brick Breaker', art: 'i-bricks.webp', files: ['bricks'], score: best('bricks.best') }
   ];
 })();
 const Loader = {

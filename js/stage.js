@@ -1,7 +1,7 @@
 // Draws a three.js scene with the C++ scene engine (engine/stage.wasm). The game goes on using three.js for its shapes, materials and
 // poses; this file passes them on and stands in for three.js's own renderer. Stage.can is false on phones without WebGL 2.
 const Stage = (() => {
-  const V = 1, B = { BASIC: 1, MAP: 2, EMAP: 4, NOR: 8, ROU: 16, BUMP: 32, TINTED: 64, STUFF: 128, HAIR: 256, TWO: 512, GLASS: 1024, OVER: 2048, THIN: 4096, LIFT: 8192, NOFOG: 16384, RAW: 32768 }, ITEM = 17, MAT = 24;
+  const V = 2, B = { BASIC: 1, MAP: 2, EMAP: 4, NOR: 8, ROU: 16, BUMP: 32, TINTED: 64, STUFF: 128, HAIR: 256, TWO: 512, GLASS: 1024, OVER: 2048, THIN: 4096, LIFT: 8192, NOFOG: 16384, RAW: 32768, CUT: 65536 }, ITEM = 17, MAT = 24;
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
   const byte = v => Math.max(0, Math.min(255, Math.round(v)));
   const make = async () => {
@@ -48,7 +48,7 @@ const Stage = (() => {
       }
       const M = new Float32Array(Math.min(384, mats.length) * MAT); mats.slice(0, 384).forEach((m, i) => {
         const basic = m.isMeshBasicMaterial, key = m.customProgramCacheKey?.() || '', stuff = key.endsWith('stuff'), hair = key === 'avhair', map = pic(m.map), em = m.emissive, ei = em ? m.emissiveIntensity : 0, nor = m.normalMap ? pic(m.normalMap) : -1, bump = nor < 0 && m.bumpMap ? pic(m.bumpMap) : -1, rou = stuff ? pic(renderer.grain) : m.roughnessMap ? pic(m.roughnessMap) : -1;
-        let b = 0; if (basic) b |= B.BASIC; if (map >= 0) b |= B.MAP; if (m.emissiveMap && map >= 0) b |= B.EMAP; if (nor >= 0) b |= B.NOR; if (bump >= 0) b |= B.BUMP; if (stuff && rou >= 0) b |= B.STUFF; else if (rou >= 0) b |= B.ROU; if (hair && map >= 0) b |= B.HAIR; if (m.vertexColors) b |= B.TINTED; if (m.side === T.DoubleSide) b |= B.TWO; if (m.transparent) b |= B.GLASS; if (!m.depthTest) b |= B.OVER; if (!m.depthWrite) b |= B.THIN; if (m.polygonOffset) b |= B.LIFT; if (m.fog === false) b |= B.NOFOG; if (m.toneMapped === false) b |= B.RAW;
+        let b = 0; if (basic) b |= B.BASIC; if (map >= 0) b |= B.MAP; if (m.emissiveMap && map >= 0) b |= B.EMAP; if (nor >= 0) b |= B.NOR; if (bump >= 0) b |= B.BUMP; if (stuff && rou >= 0) b |= B.STUFF; else if (rou >= 0) b |= B.ROU; if (hair && map >= 0) b |= B.HAIR; if (m.vertexColors) b |= B.TINTED; if (m.side === T.DoubleSide) b |= B.TWO; if (m.transparent) b |= B.GLASS; if (!m.depthTest) b |= B.OVER; if (!m.depthWrite) b |= B.THIN; if (m.polygonOffset) b |= B.LIFT; if (m.fog === false) b |= B.NOFOG; if (m.toneMapped === false) b |= B.RAW; if (m.alphaTest > 0) b |= B.CUT;
         const r = m.bumpMap?.repeat, tip = m.userData.tip, glow = m.userData.glow; M.set([b, map, nor >= 0 ? nor : bump, rou, m.color.r, m.color.g, m.color.b, m.opacity, em ? em.r * ei : 0, em ? em.g * ei : 0, em ? em.b * ei : 0, m.roughness ?? 1, m.metalness ?? 0, nor >= 0 ? m.normalScale.x : m.bumpScale ?? 1, r?.x || 1, r?.y || 1, tip?.r || 0, tip?.g || 0, tip?.b || 0, glow?.r || 0, glow?.g || 0, glow?.b || 0, m.polygonOffsetFactor || 0, 0], i * MAT);
       });
       if (still !== casters) { casters = still; again = true; } const H = E.HEAPF32; H.set(items, E._items_in() >> 2); H.set(M, E._mats_in() >> 2); H.set(light, E._light_in() >> 2); const S = E._skins_in() >> 2; skins.slice(0, 16).forEach((s, i) => { s.update(); H.set(s.boneMatrices.subarray(0, 32 * 16), S + i * 512); });

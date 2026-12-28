@@ -34,7 +34,7 @@ struct R34 { float m[12]; };                                 // three rows of fo
 
 
 /* ---------------------------------------------------------------- what the page hands over */
-enum { BASIC = 1, MAP = 2, EMAP = 4, NOR = 8, ROU = 16, BUMP = 32, TINTED = 64, STUFF = 128, HAIR = 256, TWO = 512, GLASS = 1024, OVER = 2048, THIN = 4096, LIFT = 8192, NOFOG = 16384, RAW = 32768 };
+enum { BASIC = 1, MAP = 2, EMAP = 4, NOR = 8, ROU = 16, BUMP = 32, TINTED = 64, STUFF = 128, HAIR = 256, TWO = 512, GLASS = 1024, OVER = 2048, THIN = 4096, LIFT = 8192, NOFOG = 16384, RAW = 32768, CUT = 65536 };
 struct Mat { float bits, map, nor, rou, r, g, b, a, er, eg, eb, rough, metal, bump, ru, rv, tr, tg, tb, gr, gg, gb, lift, pad; }; static const int MATS = 384, ITEMS = 900, SKINS = 16, BONES = 32;
 struct Item { float geo, mat, skin, flags, order; float m[12]; };       // flags: 1 throws a shadow, 2 never moves
 static Mat mats[MATS]; static Item items[ITEMS]; static float skinIn[SKINS][BONES * 16]; static R34 skins[SKINS][BONES];
@@ -94,6 +94,9 @@ C=vC.rgb;
 float ha=atan(vP.x,vP.z+.012)*.15915,hb=fract(ha+.5),hf=min(fwidth(ha),fwidth(hb));vec2 hu=vec2(ha*3.,vU.y*1.2);float strand=textureGrad(map,hu,vec2(hf*3.,0.),vec2(0.,fwidth(hu.y))).r;al=mix(tip,al,smoothstep(.10,.40,vU.y))*strand;
 #elif defined(MAP)
 vec4 t=texture(map,vU);al*=t.rgb;a*=t.a;
+#endif
+#ifdef CUT
+a=(a-.42)/max(fwidth(a),1e-4)+.5;if(a<.5)discard;a=min(a,1.);
 #endif
 al*=C;
 #ifdef BASIC
@@ -156,7 +159,7 @@ struct Prog { int key; GLuint p; GLint VP, M, L0, L1, bones, col, emi, pbr, tip,
 static vector<Prog *> progs; static int fine = 2;   // 2: relief, soft shadows and shine from every light, 1: shine from the lamps, 0: plain
  static int frameNo = 0; static const int DEPTH = 1 << 20, SKIN = 1 << 21;
 static Prog &prog(int key) {
-  for (auto *p : progs) if (p->key == key) return *p; static const std::pair<int, const char *> D[] = {{BASIC, "BASIC"}, {MAP, "MAP"}, {EMAP, "EMAP"}, {NOR, "NOR"}, {ROU, "ROU"}, {BUMP, "BUMP"}, {TINTED, "TINTED"}, {STUFF, "STUFF"}, {HAIR, "HAIR"}, {TWO, "TWO"}, {NOFOG, "NOFOG"}, {RAW, "RAW"}, {DEPTH, "DEPTH"}, {SKIN, "SKIN"}};
+  for (auto *p : progs) if (p->key == key) return *p; static const std::pair<int, const char *> D[] = {{BASIC, "BASIC"}, {MAP, "MAP"}, {EMAP, "EMAP"}, {NOR, "NOR"}, {ROU, "ROU"}, {BUMP, "BUMP"}, {TINTED, "TINTED"}, {STUFF, "STUFF"}, {HAIR, "HAIR"}, {TWO, "TWO"}, {NOFOG, "NOFOG"}, {RAW, "RAW"}, {CUT, "CUT"}, {DEPTH, "DEPTH"}, {SKIN, "SKIN"}};
   std::string d = fine > 1 ? "#define FINE\n#define SHINE\n" : fine ? "#define SHINE\n" : ""; for (auto &q : D) if (key & q.first) d += std::string("#define ") + q.second + "\n"; Prog *p = new Prog; p->key = key; p->frame = -1; p->p = link(d, VERT, FRAG); glUseProgram(p->p); auto U = [&](const char *n) { return glGetUniformLocation(p->p, n); };
   p->VP = U("VP"); p->M = U("M"); p->L0 = U("L0"); p->L1 = U("L1"); p->bones = U("bones"); p->col = U("col"); p->emi = U("emi"); p->pbr = U("pbr"); p->tip = U("tip"); p->shine = U("shine"); p->eye = U("eye"); p->room = U("room"); p->rep = U("rep"); p->sky = U("sky"); p->gnd = U("gnd"); p->sun = U("sun"); p->sunW = U("sunW"); p->glo = U("glo"); p->gloP = U("gloP"); p->fog = U("fog"); p->misc = U("misc");
   const char *S[] = {"map", "nor", "rou", "lampT", "sh0", "sh1", "wayT"}; for (int i = 0; i < 7; i++) { GLint l = U(S[i]); if (l >= 0) glUniform1i(l, i); } progs.push_back(p); return *p;
@@ -171,15 +174,15 @@ struct Seen { float key; int i; }; static vector<Seen> solid, clear1;
 static V3 middle(const Item &q, float &r) { const Geo &g = geos[(int)q.geo]; const float *m = q.m; if (q.skin >= 0) { r = 1.5f; const float *b = skins[(int)q.skin][0].m; (void)b; return {m[3], m[7] + .9f, m[11]}; } float s = max(max(m[0] * m[0] + m[4] * m[4] + m[8] * m[8], m[1] * m[1] + m[5] * m[5] + m[9] * m[9]), m[2] * m[2] + m[6] * m[6] + m[10] * m[10]); r = g.r * sqrtf(s); return {m[0] * g.x + m[1] * g.y + m[2] * g.z + m[3], m[4] * g.x + m[5] * g.y + m[6] * g.z + m[7], m[8] * g.x + m[9] * g.y + m[10] * g.z + m[11]}; }
 static Prog *cur = nullptr; static int curMat = -1;
 static void paint(const Item &q, bool depth, const M4 &vp) {
-  const Mat &m = mats[(int)q.mat]; const Geo &g = geos[(int)q.geo]; if (!g.vao || !g.n) return; int bitsM = (int)m.bits, key = depth ? DEPTH : bitsM & (BASIC | MAP | EMAP | NOR | ROU | BUMP | TINTED | STUFF | HAIR | TWO | NOFOG | RAW); if (fine < 2) key &= ~(NOR | BUMP); if (q.skin >= 0) key |= SKIN; Prog &p = prog(key);
+  const Mat &m = mats[(int)q.mat]; const Geo &g = geos[(int)q.geo]; if (!g.vao || !g.n) return; int bitsM = (int)m.bits, key = depth ? DEPTH : bitsM & (BASIC | MAP | EMAP | NOR | ROU | BUMP | TINTED | STUFF | HAIR | TWO | NOFOG | RAW | CUT); if (fine < 2) key &= ~(NOR | BUMP); if (q.skin >= 0) key |= SKIN; Prog &p = prog(key);
   if (cur != &p) { cur = &p; curMat = -1; glUseProgram(p.p); if (p.frame != frameNo || depth) { p.frame = depth ? -1 : frameNo; glUniformMatrix4fv(p.VP, 1, 0, vp.m); if (!depth) { const float *l = light; glUniformMatrix4fv(p.L0, 1, 0, L0.m); glUniformMatrix4fv(p.L1, 1, 0, L1.m); glUniform3f(p.eye, cam.x, cam.y, cam.z); glUniform2f(p.room, roomW, roomD); glUniform3fv(p.sky, 1, l); glUniform3fv(p.gnd, 1, l + 3); glUniform3fv(p.sun, 1, l + 6); glUniform3fv(p.sunW, 1, l + 9); glUniform3fv(p.glo, 1, l + 12); glUniform3fv(p.gloP, 1, l + 15); glUniform4f(p.fog, l[20], l[21], l[22], l[23]); glUniform4f(p.misc, l[25], l[26], l[18], l[19]); } } }
-  if (!depth && curMat != (int)q.mat) { curMat = q.mat; glUniform4f(p.col, m.r, m.g, m.b, m.a); glUniform4f(p.emi, m.er, m.eg, m.eb, light[24]); glUniform4f(p.pbr, m.rough, m.metal, m.bump, 0); if (key & HAIR) { glUniform3f(p.tip, m.tr, m.tg, m.tb); glUniform3f(p.shine, m.gr, m.gg, m.gb); } if (key & BUMP) glUniform2f(p.rep, m.ru, m.rv); if (key & (MAP | HAIR)) bindTex(0, m.map); if (key & (NOR | BUMP)) bindTex(1, m.nor); if (key & (ROU | STUFF)) bindTex(2, m.rou); if (bitsM & TWO) glDisable(GL_CULL_FACE); else glEnable(GL_CULL_FACE); }
+  if (!depth && curMat != (int)q.mat) { curMat = q.mat; glUniform4f(p.col, m.r, m.g, m.b, m.a); glUniform4f(p.emi, m.er, m.eg, m.eb, light[24]); glUniform4f(p.pbr, m.rough, m.metal, m.bump, 0); if (key & HAIR) { glUniform3f(p.tip, m.tr, m.tg, m.tb); glUniform3f(p.shine, m.gr, m.gg, m.gb); } if (key & BUMP) glUniform2f(p.rep, m.ru, m.rv); if (key & (MAP | HAIR)) bindTex(0, m.map); if (key & (NOR | BUMP)) bindTex(1, m.nor); if (key & (ROU | STUFF)) bindTex(2, m.rou); if (bitsM & TWO) glDisable(GL_CULL_FACE); else glEnable(GL_CULL_FACE); if (bitsM & CUT) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE); else glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE); }
   if (q.skin >= 0) glUniform4fv(p.bones, BONES * 3, skins[(int)q.skin][0].m); else glUniform4fv(p.M, 3, q.m);
   glBindVertexArray(g.vao); if (g.ix) glDrawElements(GL_TRIANGLES, g.n, GL_UNSIGNED_INT, nullptr); else glDrawArrays(GL_TRIANGLES, 0, g.n); draws++; tris += g.n / 3;
 }
 static void shadowMap(int k, int size, float hx, float hy, V3 at, M4 &L) { V3 way = {light[9], light[10], light[11]}, up = {0, 0, -1}; M4 v = view(at + way * 40, way * -1, up); M4 o = ortho(1, 5, 80); o.m[0] = 1 / hx; o.m[5] = 1 / hy; L = mul(o, v); glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo[k]); glViewport(0, 0, size, size); glClear(GL_DEPTH_BUFFER_BIT); frustum(L); cur = nullptr; }
 static void shadows(int n, bool again, V3 at) {
-  glEnable(GL_DEPTH_TEST); glDepthMask(1); glDepthFunc(GL_LEQUAL); glColorMask(0, 0, 0, 0); glDisable(GL_CULL_FACE); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 3); float r;
+  glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE); glEnable(GL_DEPTH_TEST); glDepthMask(1); glDepthFunc(GL_LEQUAL); glColorMask(0, 0, 0, 0); glDisable(GL_CULL_FACE); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 3); float r;
   if (again) { shadowMap(0, 2048, roomW * .5f + 1, roomD * .5f + 1, {0, 0, 0}, L0); for (int i = 0; i < n; i++) if (((int)items[i].flags & 3) == 3) paint(items[i], true, L0); }
   float t = 14.f / 1024; at = {floorf(at.x / t) * t, 0, floorf(at.z / t) * t}; shadowMap(1, 1024, 7, 7, at, L1); for (int i = 0; i < n; i++) if (((int)items[i].flags & 3) == 1) { V3 c = middle(items[i], r); if (seen(c, r)) paint(items[i], true, L1); }
   glDisable(GL_POLYGON_OFFSET_FILL); glColorMask(1, 1, 1, 1);
@@ -188,13 +191,13 @@ struct Q { float x, y, z, u, v, r, g, b, a; }; static vector<Q> quads;
 static void quad(V3 a, V3 b, V3 c, V3 d, float r, float g, float bl, float al) { Q k[4] = {{a.x, a.y, a.z, 0, 0, r, g, bl, al}, {b.x, b.y, b.z, 1, 0, r, g, bl, al}, {c.x, c.y, c.z, 1, 1, r, g, bl, al}, {d.x, d.y, d.z, 0, 1, r, g, bl, al}}; for (int i : {0, 1, 2, 0, 2, 3}) quads.push_back(k[i]); }
 static void puff(V3 p, float s, float r, float g, float b, float a, float turn = 0) { float c = cosf(turn), t = sinf(turn); V3 x = (camR * c + camU * t) * s, y = (camU * c - camR * t) * s; quad(p - x - y, p + x - y, p + x + y, p - x + y, r, g, b, a); }
 static void flushQuads(const M4 &vp, int solid) {
-  if (quads.empty()) return; glUseProgram(bitProg); static GLint l = glGetUniformLocation(bitProg, "VP"); glUniformMatrix4fv(l, 1, 0, vp.m); glBindVertexArray(quadVao); glBindBuffer(GL_ARRAY_BUFFER, quadVbo); glBufferData(GL_ARRAY_BUFFER, quads.size() * sizeof(Q), quads.data(), GL_STREAM_DRAW); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glDepthMask(0);
+  if (quads.empty()) return; glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE); glUseProgram(bitProg); static GLint l = glGetUniformLocation(bitProg, "VP"); glUniformMatrix4fv(l, 1, 0, vp.m); glBindVertexArray(quadVao); glBindBuffer(GL_ARRAY_BUFFER, quadVbo); glBufferData(GL_ARRAY_BUFFER, quads.size() * sizeof(Q), quads.data(), GL_STREAM_DRAW); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glDepthMask(0);
   if (solid) { glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDrawArrays(GL_TRIANGLES, 0, solid); draws++; } if ((int)quads.size() > solid) { glBlendFunc(GL_SRC_ALPHA, GL_ONE); glDrawArrays(GL_TRIANGLES, solid, quads.size() - solid); draws++; } glDepthMask(1); glDisable(GL_BLEND); quads.clear();
 }
 
 static void drawBits(float dt) { quads.clear(); for (size_t i = 0; i < bits.size();) { Bit &b = bits[i]; b.t -= dt; b.v.y -= 9 * dt; b.p = b.p + b.v * dt; if (b.p.y < .02f) { b.p.y = .02f; b.v = {}; } if (b.t <= 0) { b = bits.back(); bits.pop_back(); continue; } puff(b.p, b.s, b.r, b.g, b.b, min(1.f, b.t * 5)); i++; } flushQuads(VP, quads.size()); }
 static void tags() {
-  if (!nLabel) return; glUseProgram(tagProg); static GLint l = glGetUniformLocation(tagProg, "box"); glBindVertexArray(skyVao); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  if (!nLabel) return; glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE); glUseProgram(tagProg); static GLint l = glGetUniformLocation(tagProg, "box"); glBindVertexArray(skyVao); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   for (int i = 0; i < nLabel; i++) { const Label &q = labels[i]; bindTex(0, (int)q.tex); glUniform4f(l, q.x, q.y, q.w, q.h); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); draws++; } glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST);
 }
 static void look(V3 p, float yaw, float pitch, float roll) { float c = cosf(pitch), cr = cosf(roll), sr = sinf(roll); cam = p; camF = {-sinf(yaw) * c, sinf(pitch), -cosf(yaw) * c}; V3 r = {cosf(yaw), 0, -sinf(yaw)}, u = cross(r, camF); camU = u * cr - r * sr; camR = r * cr + u * sr; }
@@ -242,7 +245,7 @@ EMSCRIPTEN_KEEPALIVE void lamps(const float *l, int n, const float *w, int nw, f
   glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, lampTex); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, U, D, 0, GL_RGBA, GL_UNSIGNED_BYTE, a.data()); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, wayTex); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, U, D, 0, GL_RGBA, GL_UNSIGNED_BYTE, b.data());
 }
 // Every shader is made while the building loads, not in the middle of a round.
-EMSCRIPTEN_KEEPALIVE void ready(int n) { for (int i = 0; i < n; i++) { const Item &q = items[i]; int key = (int)mats[(int)q.mat].bits & (BASIC | MAP | EMAP | NOR | ROU | BUMP | TINTED | STUFF | HAIR | TWO | NOFOG | RAW); if (fine < 2) key &= ~(NOR | BUMP); if (q.skin >= 0) key |= SKIN; prog(key); prog(DEPTH | (q.skin >= 0 ? SKIN : 0)); } cur = nullptr; }
+EMSCRIPTEN_KEEPALIVE void ready(int n) { for (int i = 0; i < n; i++) { const Item &q = items[i]; int key = (int)mats[(int)q.mat].bits & (BASIC | MAP | EMAP | NOR | ROU | BUMP | TINTED | STUFF | HAIR | TWO | NOFOG | RAW | CUT); if (fine < 2) key &= ~(NOR | BUMP); if (q.skin >= 0) key |= SKIN; prog(key); prog(DEPTH | (q.skin >= 0 ? SKIN : 0)); } cur = nullptr; }
 EMSCRIPTEN_KEEPALIVE int *frame(float dt, float x, float y, float z, float yaw, float pitch, float roll, float fov, float far, int n, int nSkins, int t, int again, float ex, float ez) {
   frameNo++; draws = tris = 0; nLabel = min(t, 12); n = min(n, ITEMS); for (int s = 0; s < nSkins; s++) { const float *q = skinIn[s]; for (int k = 0; k < BONES; k++, q += 16) { float *r = skins[s][k].m; for (int c = 0; c < 4; c++) { r[c] = q[c * 4]; r[4 + c] = q[c * 4 + 1]; r[8 + c] = q[c * 4 + 2]; } } }
   look({x, y, z}, yaw, pitch, roll); VP = mul(perspective(fov, (float)W / HH, .05f, far), view(cam, camF, camU)); shadows(n, again, {ex, 0, ez});
