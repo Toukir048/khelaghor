@@ -7,6 +7,7 @@ const CATALOG = (() => {
     { id: 'hide', name: 'Hide and Seek', art: 'p-hide.webp', pads: true, files: [...battle, 'stage', 'wardrobe', 'avatar', 'hide-maps', 'hide-sim', 'hide'], score: won('hide.stats') },
     { id: 'headball', name: 'Header Soccer', art: 'p-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },
     { id: 'ludo', name: 'Ludo', art: 'p-ludo.webp', files: ['people', 'ludo-rules', 'ludo-view', 'ludo'], score: won('ludo.stats') },
+    { id: 'chess', name: 'Chess', art: 'c-chess.webp', files: ['chess-rules', 'chess-view', 'chess'], score: won('chess.stats') },
     { id: 'lastcard', name: 'Last Card', art: 'p-lastcard.webp', files: ['people', 'lastcard-rules', 'lastcard-view', 'lastcard'], score: won('lastcard.stats') },
     { id: 'car', name: 'Highway Rush', art: 'i-car.webp', files: ['car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
     { id: 'snake', name: 'Mango Snake', art: 'i-snake.webp', files: ['snake'], score: best('snake.best') },

@@ -126,7 +126,7 @@ declare me uuid := kg_who(token); s record; top bigint; begin
   update kg_players p set seen = now(), game = left(kg_sync.game, 12), room = case when kg_sync.room ~ '^[A-Z0-9]{5}$' then kg_sync.room end where p.id = me;
   if jsonb_typeof(scores) = 'object' then
     for s in select e.key, e.value from jsonb_each(scores) e limit 20 loop
-      top := case s.key when 'car' then 1000000 when 'tdm' then 1000000 when 'hide' then 100000 when 'headball' then 100000 when 'ludo' then 100000 when 'lastcard' then 100000 when 'dragon' then 10000 when 'diamond' then 1000000 when 'snake' then 100000 when 'g2048' then 4000000 when 'memory' then 1000 when 'xo' then 100000 when 'bricks' then 10000000 end;
+      top := case s.key when 'car' then 1000000 when 'tdm' then 1000000 when 'hide' then 100000 when 'headball' then 100000 when 'ludo' then 100000 when 'chess' then 100000 when 'lastcard' then 100000 when 'dragon' then 10000 when 'diamond' then 1000000 when 'snake' then 100000 when 'g2048' then 4000000 when 'memory' then 1000 when 'xo' then 100000 when 'bricks' then 10000000 end;
       if top is null or jsonb_typeof(s.value) <> 'number' or (s.value #>> '{}')::numeric not between 1 and top then continue; end if;
       insert into kg_scores as k (game, player, v) values (s.key, me, floor((s.value #>> '{}')::numeric)) on conflict on constraint kg_scores_pkey do update set v = excluded.v, at = now() where excluded.v > k.v;
     end loop;
@@ -163,7 +163,7 @@ declare me uuid := kg_who(token); begin
 end $$;
 -- a message or a room invitation, between friends only; kept for 30 days
 create or replace function kg_say(token text, name text, text text default '', game text default null, room text default null) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare me uuid := kg_who(token); you uuid; t text := left(btrim(regexp_replace(coalesce(kg_say.text, ''), '[[:cntrl:]]', ' ', 'g')), 300); r text := case when kg_say.room ~ '^[A-Z0-9]{5}$' then kg_say.room end; g text := case when kg_say.game in ('tdm', 'cubes', 'hide', 'headball', 'ludo', 'lastcard') then kg_say.game end; begin
+declare me uuid := kg_who(token); you uuid; t text := left(btrim(regexp_replace(coalesce(kg_say.text, ''), '[[:cntrl:]]', ' ', 'g')), 300); r text := case when kg_say.room ~ '^[A-Z0-9]{5}$' then kg_say.room end; g text := case when kg_say.game in ('tdm', 'cubes', 'hide', 'headball', 'ludo', 'chess', 'lastcard') then kg_say.game end; begin
   if me is null then return kg_err('login'); end if; select p.id into you from kg_players p where p.key = lower(btrim(coalesce(kg_say.name, '')));
   if you is null or not exists (select 1 from kg_friends f where f.a = me and f.b = you) then return kg_err('You are not friends.'); end if;
   if r is null or g is null then r := null; g := null; end if; if t = '' and r is null then return kg_err('Write something first.'); end if;

@@ -27,7 +27,7 @@ const UI = {
   }
 };
 const Me = (() => {
-  const NAMES = ['tdm.name', 'hide.name', 'head.name', 'ludo.name', 'lastcard.name', 'cubes.name'], FACES = 12; let changed = () => {};
+  const NAMES = ['tdm.name', 'hide.name', 'head.name', 'ludo.name', 'chess.name', 'lastcard.name', 'cubes.name'], FACES = 12; let changed = () => {};
   return {
     FACES, set onchange(f) { changed = f; }, tell: () => changed(),
     get name() { return Cloud.me || Store.get('me.name', '') || NAMES.map(k => Store.get(k, '')).find(Boolean) || 'Player'; },

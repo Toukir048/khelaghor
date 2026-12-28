@@ -1,6 +1,6 @@
 # SquadPlay
 
-Twelve browser games in plain HTML, CSS and JavaScript. No build step.
+Thirteen browser games in plain HTML, CSS and JavaScript. No build step.
 
 - Highway Rush, a 3D car game with coins and a garage
 - Block Island, a big 3D island world of blocks to dig, build and fly over, with farm animals, birds, fish and command blocks; a survival mode with ghosts at night; three missions where a monster comes after some time to build; and rooms for up to 4 friends to build together
@@ -9,6 +9,7 @@ Twelve browser games in plain HTML, CSS and JavaScript. No build step.
 - Voice chat in every online room: players talk straight to each other (WebRTC, nothing recorded), with a mute button for each player and talk-to-my-team in team games.
 - My character: a real young person of your own for the profile and for Hide and Seek: 18 faces, tops, trousers, shoes, glasses, and colours for skin, hair, eyes and clothes. Some are bought with coins earned by playing. The scripts are in `tools/man`.
 - Header Soccer, 3D football against the computer, 2 players on one device, or up to 4 players online with a room code
+- Chess: three computer levels, two players on one device, or online with a room code. The rules and the computer player are in `js/chess-rules.js`; the pieces are modelled and rendered by `tools/chess`
 - Ludo, and snakes and ladders: against the computer, 2 to 4 players on one device, or online with a room code
 - Last Card, a colour card game for 2 to 4 players: against the computer, passing one device around, or online with a room code
 - Mango Snake
