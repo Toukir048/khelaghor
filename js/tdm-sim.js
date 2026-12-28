@@ -121,13 +121,15 @@ const TDM = (() => {
     else { p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; }
     if (i.j !== p.j) { if (p.ground && i.j > p.j && !p.prone) { p.vy = 5.9; p.ground = false; } p.j = i.j; }
     p.vy -= 15 * dt; if (p.chute) fall(p, wx, wz, dt); p.x += p.vx * dt; p.z += p.vz * dt;
-    const h = height(p), here = near(p.x, p.z);
+    const h = height(p), here = near(p.x, p.z); let wall = null;
     for (const b of here) {
       if (p.y >= b.y1 - .28 || p.y + h <= b.y0) continue;
-      const nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= rad) continue;
+      const nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= rad) continue; if (p.soft && (p.vx * dx + p.vz * dz) < -.6 * d * Math.hypot(p.vx, p.vz)) wall = { b, side: Math.abs(dx) > Math.abs(dz) ? 'x' : 'z', way: Math.abs(dx) > Math.abs(dz) ? -Math.sign(dx) : -Math.sign(dz) };
       if (d > 1e-6) { p.x = nx + dx / d * rad; p.z = nz + dz / d * rad; }
       else { const q = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = q.indexOf(Math.min(...q)); if (m === 0) p.x = b.x0 - rad; else if (m === 1) p.x = b.x1 + rad; else if (m === 2) p.z = b.z0 - rad; else p.z = b.z1 + rad; }
     }
+    // soft: walking straight into the edge of a door or a cupboard leads you round it, instead of stopping you there
+    if (wall && (fx || fy)) { const { b, side, way } = wall, u = side === 'x' ? 'z' : 'x', lo = b[u + '0'] - rad - .02, hi = b[u + '1'] + rad + .02, along = u === 'x' ? p.vx : p.vz, ways = [[lo, p[u] - lo - along * .12], [hi, hi - p[u] + along * .12]].sort((q, r) => q[1] - r[1]); for (const [to] of ways) { const gap = Math.abs(to - p[u]); if (gap > .8) continue; const x = side === 'x' ? p.x + way * .35 : to, z = side === 'x' ? to : p.z + way * .35; if (near(x, z).some(q => p.y < q.y1 - .28 && p.y + h > q.y0 && x > q.x0 - rad + .01 && x < q.x1 + rad - .01 && z > q.z0 - rad + .01 && z < q.z1 + rad - .01)) continue; p[u] += Math.sign(to - p[u]) * Math.min(gap, s * .8 * dt); break; } }
     p.x = Math.max(rad - HX, Math.min(HX - rad, p.x)); p.z = Math.max(rad - HZ, Math.min(HZ - rad, p.z));
     let floor = 0; for (const b of here) if (b.y1 > floor && b.y1 <= p.y + .3 && p.x > b.x0 - .25 && p.x < b.x1 + .25 && p.z > b.z0 - .25 && p.z < b.z1 + .25) floor = b.y1;
     p.y += p.vy * dt; if (p.y <= floor) { p.y = floor; p.vy = 0; p.ground = true; } else p.ground = p.ground && p.y - floor < .02;

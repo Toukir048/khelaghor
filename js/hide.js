@@ -159,7 +159,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
     const seeker = () => mine?.[1] === 's';
     const receive = s => {
       if (!stage) return; const off = s.T - now(); if (offset === null || Math.abs(off - offset) > .5) offset = off; else offset += (off - offset) * (off > offset ? .2 : .03); const was = mine; buf.push(s); while (buf.length > 24) buf.shift(); mine = s.p.find(p => p[0] === me) || null;
-      if (mine && body && !sim) mend.judge(mine); if (mine && !body) { mend.reset(); body = { x: mine[2], y: mine[3], z: mine[4], vx: 0, vy: 0, vz: 0, ground: true, crouch: false, j: ctl.j }; yaw = mine[5]; shell.classList.toggle('isseek', seeker()); shell.classList.toggle('ishide', !seeker()); Pads.apply(seeker() ? 'seek' : 'hide', shell); note(seeker() ? 'You are the seeker. Walk into things: real ones stop you, hiders do not.' : `You are ${calls(mine[9])}. Hide!`); pings = []; punches.clear(); }
+      if (mine && body && !sim) mend.judge(mine); if (mine && !body) { mend.reset(); body = { x: mine[2], y: mine[3], z: mine[4], vx: 0, vy: 0, vz: 0, ground: true, crouch: false, j: ctl.j, soft: true, ...(mine[1] === 's' ? { rad: HideSim.SLIM } : {}) }; yaw = mine[5]; shell.classList.toggle('isseek', seeker()); shell.classList.toggle('ishide', !seeker()); Pads.apply(seeker() ? 'seek' : 'hide', shell); note(seeker() ? 'You are the seeker. Walk into things: real ones stop you, hiders do not.' : `You are ${calls(mine[9])}. Hide!`); pings = []; punches.clear(); }
       if (mine && !seeker()) { body.kind = mine[9]; HideSim.shape(body); if (was && was[9] !== mine[9]) note(`You are ${calls(mine[9])} now`); if (was && was[9] !== mine[9]) view.spray(body.x, body.y + .3, body.z, 18, '#d8c9a6'); }
       for (const e of s.e) if (e[0] > lastEv) { lastEv = e[0]; happened(e, s); } if (s.ph === 'seek' && map?.gate) openGate(); if (s.over && phase === 'play') finish(s);
     };
@@ -195,7 +195,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
 
     const place = (id, kind, x, y, z, face) => { let q = things.get(id); if (!q || q.kind !== kind) { if (q) view.scene.remove(q.mesh); const mesh = new THREE.Mesh(view2.thing(kind), view2.matThing); mesh.castShadow = mesh.receiveShadow = true; view.scene.add(mesh); q = { mesh, kind, x: 1e9, y: 0, z: 0, f: 0 }; things.set(id, q); } q.seen = true; if (Math.abs(q.x - x) + Math.abs(q.z - z) + Math.abs(q.y - y) + Math.abs(q.f - face) > .002) { Object.assign(q, { x, y, z, f: face }); q.mesh.position.set(x, y, z); q.mesh.rotation.y = face; moved++; } return q; };
     const mend = { x: 0, z: 0, trail: [], reset() { mend.x = mend.z = 0; mend.trail = []; },
-      set(x, y, z) { const d = Math.hypot(x, z); if (d > 2 || Math.abs(y) > 1.2) { body.x += x; body.y += y; body.z += z; for (const q of mend.trail) { q.x += x; q.z += z; } mend.x = mend.z = 0; return; } if (d < .16) { mend.x = mend.z = 0; return; } const k = (d - .1) / d; mend.x = x * k; mend.z = z * k; },
+      set(x, y, z) { const d = Math.hypot(x, z); if (d > 2 || Math.abs(y) > 1.2) { body.x += x; body.y += y; body.z += z; for (const q of mend.trail) { q.x += x; q.z += z; } mend.x = mend.z = 0; return; } if (d < .14) { mend.x = mend.z = 0; return; } const k = (d - .14) / d; mend.x = x * k; mend.z = z * k; },
       // each frame a small part of the difference, never enough to feel as a tug
       step(dt) { const k = Math.min(1, dt * 3.5), x = mend.x * k, z = mend.z * k; if (!x && !z) return; body.x += x; body.z += z; mend.x -= x; mend.z -= z; for (const q of mend.trail) { q.x += x; q.z += z; } },
       note(n) { mend.trail.push({ n, x: body.x, y: body.y, z: body.z }); if (mend.trail.length > 90) mend.trail.shift(); },
@@ -207,7 +207,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
       const alive = !!mine && !!(mine[8] & 1), hunt = seeker(), still = !hunt && ctl.lock, stuck = hunt && !!(mine?.[8] & 8), held = stuck, show1 = s.ph === 'seek' && s.left <= HideSim.SHOW && !s.over, seeing = !hunt && alive && now() - xrayAt < XRAY, ghost = !hunt && !!(mine?.[8] & 16);
       if (alive && body && phase === 'play') {               // move at once, then drift towards what the host says
         body.fast = HideSim.PACE[hunt ? 'seek' : ghost ? 'ghost' : show1 ? 'late' : 'hide']; if (!held) { let left1 = Math.min(.2, real); while (left1 > 1e-4) { const d1 = Math.min(1 / 60, left1); left1 -= d1; TDM.move(body, still ? { ...i, x: 0, y: 0 } : i, d1); } }
-        if (sim) { const q = sim.players.find(p => p.id === me); if (q) mend.set(q.x - body.x, q.y - body.y, q.z - body.z); } mend.step(dt);
+        if (sim) { const q = sim.players.find(p => p.id === me); if (q) { q.local = true; for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'ground']) q[k] = body[k]; } } else mend.step(dt);   // the host's own steps are the true ones
         cool -= dt; if (hunt && !held && i.f && cool <= 0) { cool = .75; punches.set(me, now()); whoosh(0, 0); kick += .012; }
       } kick -= kick * Math.min(1, dt * 7); pitch = Math.max(-1.25, Math.min(1.25, pitch)); if (!still) body && (body.face = yaw);
       const list = []; for (const q of things.values()) q.seen = false; for (const q of signs.values()) q.visible = false; for (const q of ghosts.values()) q.visible = false; const live = b.p.filter(p => p[8] & 1);

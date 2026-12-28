@@ -1,7 +1,7 @@
 // Hide and seek rules. Only the room host runs this. Movement and rays come from tdm-sim.js on the current map.
 const HideSim = (() => {
   if (typeof module !== 'undefined') { global.TDM = require('./tdm-sim.js'); global.HideMaps = require('./hide-maps.js'); }
-  const HIDE = 30, SEEK = 240, SHOW = 30, CHANGE = 2, FISTS = 12, REST = 5, LIVES = 2, GHOST = 3, STUN = 3, FIST = 1.15, RADAR = 15, RANGE = 18, COUNTER = 20, NEAR = 3.2, PACE = { seek: .54, hide: .51, late: .56, ghost: .75 }, K = k => HideMaps.KINDS[k];
+  const HIDE = 30, SEEK = 240, SHOW = 30, CHANGE = 2, FISTS = 12, REST = 5, LIVES = 2, GHOST = 3, STUN = 3, FIST = 1.15, RADAR = 15, RANGE = 18, COUNTER = 20, NEAR = 3.2, SLIM = .28, PACE = { seek: .54, hide: .51, late: .56, ghost: .75 }, K = k => HideMaps.KINDS[k];
   const shape = p => { const [, w, d, h] = K(p.kind); p.rad = Math.max(.16, Math.min(w, d) / 2); p.tall = h; };
   // people: [{ id, bot }], seekers: ids
   function create(map, people, seekers) {
@@ -16,7 +16,7 @@ const HideSim = (() => {
     const L = map.lock, inLock = [(L[0] + L[2]) / 2, (L[1] + L[3]) / 2], any = not => { const all = map.kinds.filter(k => k !== not); return all[Math.floor(rand() * all.length)]; };
     people.forEach((q, n) => {
       const seeker = seekers.includes(q.id), a = n / people.length * 6.283, [hx, hz] = seeker ? inLock : map.start, p = { id: q.id, bot: !!q.bot, role: seeker ? 's' : 'h', x: hx + Math.cos(a) * .9, y: 0, z: hz + Math.sin(a) * .9, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, yaw: a, face: a, pitch: 0, lock: false, lives: LIVES, alive: true, cd: 0, wait: 0, fists: FISTS, rest: 0, found: 0, hits: 0, ghost: 0, stun: 0, scan: 0, leap: 0, free: 0, j: 0, lm: 0, lr: 0, lq: 0, in: { x: 0, y: 0, yaw: a, pitch: 0, f: 0, l: 0, j: 0, m: 0, mk: 0, r: 0, q: 0 }, ai: { path: [], t: 0, sus: {}, wait: 0 } };
-      if (seeker) p.yaw = p.in.yaw = 0; if (!seeker) { p.kind = any(''); shape(p); } else { p.kind = ''; } g.players.push(p);
+      p.soft = true; if (seeker) { p.rad = SLIM; p.yaw = p.in.yaw = 0; } if (!seeker) { p.kind = any(''); shape(p); } else { p.kind = ''; } g.players.push(p);
     });
     const hiders = () => g.players.filter(p => p.role === 'h' && p.alive), hunters = () => g.players.filter(p => p.role === 's' && p.alive);
     const finish = w => { if (g.over) return; g.over = true; g.win = w; g.phase = 'over'; emit('over', w); };
@@ -61,8 +61,8 @@ const HideSim = (() => {
       if (g.over) return; g.time += dt; g.left -= dt; if (g.left <= 0) { if (g.phase === 'hide') { g.phase = 'seek'; g.left = SEEK; map.open(); TDM.world(map.boxes, map.HX, map.HZ); free = open(false); reach = flood(...map.start)[1]; emit('go'); } else { finish('h'); return; } } if (g.phase === 'seek' && !g.shown && g.left <= SHOW) { g.shown = true; emit('show'); }
       for (const p of g.players) {
         if (!p.alive) continue; if (p.bot) p.role === 's' ? seekAi(p, dt) : hideAi(p, dt); const i = p.in; p.yaw = i.yaw; p.pitch = Math.max(-1.3, Math.min(1.3, i.pitch)); for (const k of ['ghost', 'stun', 'scan', 'leap', 'free', 'wait']) p[k] = Math.max(0, p[k] - dt);
-        if (p.role === 's') { p.cd -= dt; if (p.fists < FISTS && (p.rest += dt) > REST) { p.rest = 0; p.fists++; } if (p.stun > 0) { p.vx = p.vz = 0; p.j = i.j; p.lr = i.r; continue; } p.fast = PACE.seek; TDM.move(p, { ...i, c: 0, ads: 0 }, dt); if (i.r !== p.lr) { p.lr = i.r; if (!p.scan && g.phase === 'seek') p.ai.ping = radar(p); } if (i.f && p.cd <= 0) { punch(p); if (g.over) return; } continue; }
-        p.lock = !!i.l && !p.free; if (!p.lock) p.face = p.yaw; p.fast = p.ghost > 0 ? PACE.ghost : g.shown ? PACE.late : PACE.hide; TDM.move(p, p.lock ? { ...i, x: 0, y: 0, c: 0 } : { ...i, c: 0 }, dt);
+        if (p.role === 's') { p.cd -= dt; if (p.fists < FISTS && (p.rest += dt) > REST) { p.rest = 0; p.fists++; } if (p.stun > 0) { p.vx = p.vz = 0; p.j = i.j; p.lr = i.r; continue; } p.fast = PACE.seek; if (!p.local) TDM.move(p, { ...i, c: 0, ads: 0 }, dt); if (i.r !== p.lr) { p.lr = i.r; if (!p.scan && g.phase === 'seek') p.ai.ping = radar(p); } if (i.f && p.cd <= 0) { punch(p); if (g.over) return; } continue; }
+        p.lock = !!i.l && !p.free; if (!p.lock) p.face = p.yaw; p.fast = p.ghost > 0 ? PACE.ghost : g.shown ? PACE.late : PACE.hide; if (!p.local) TDM.move(p, p.lock ? { ...i, x: 0, y: 0, c: 0 } : { ...i, c: 0 }, dt);
         if (i.m !== p.lm) { p.lm = i.m; if (!p.bot) morph(p); } if (i.q !== p.lq) { p.lq = i.q; counter(p); }
       }
       g.events = g.events.filter(e => g.time - e.at < .8);
@@ -71,6 +71,6 @@ const HideSim = (() => {
     g.snapshot = () => ({ T: r2(g.time * 10) / 10, ph: g.phase, left: Math.ceil(g.left), over: g.over ? 1 : 0, win: g.win, e: g.events, p: g.players.map(p => [p.id, p.role, r2(p.x), r2(p.y), r2(p.z), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, p.lives, (p.alive ? 1 : 0) | (p.lock ? 2 : 0) | (p.ground ? 4 : 0) | (p.stun > 0 ? 8 : 0) | (p.ghost > 0 ? 16 : 0), p.kind, Math.round(p.face * 1000) / 1000, Math.ceil(p.wait), Math.ceil(p.role === 's' ? p.scan : p.leap), p.found, p.hits, p.fists, p.ack || 0]) });
     return g;
   }
-  return { create, shape, PACE, HIDE, SEEK, SHOW, CHANGE, FISTS, RADAR, RANGE, COUNTER, NEAR, STUN, GHOST };
+  return { create, shape, PACE, SLIM, HIDE, SEEK, SHOW, CHANGE, FISTS, RADAR, RANGE, COUNTER, NEAR, STUN, GHOST };
 })();
 if (typeof module !== 'undefined') module.exports = HideSim;
