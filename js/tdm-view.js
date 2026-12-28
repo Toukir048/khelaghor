@@ -218,7 +218,7 @@ function createTDMView(world, cpp, stage) {
     c.seen = true; c.g.position.set(s.x, s.y, s.z); const t = performance.now() / 1000 + s.id; c.g.rotation.set(Math.sin(t * 1.3) * .05, s.yaw, Math.sin(t) * .07);
   };
 
-  let frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
+  let green = null, frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
   const dome = scene.children.find(o => o.renderOrder === -1 && o.isMesh); let slow = 0, late = 1 / 60, since = 0, calm = 0, sorry = 0, top = ratio, reach = low ? 0 : fast ? .55 : 1; if (!world && !cpp) Land.reach = 1;
   const bodyOf = f => { let m; f.root.traverse(o => { if (o.isSkinnedMesh) m = o; }); return m; }, glow = 1.7 * Store.get('bright', 100) / 100, spot = V(0, 0, 0);
   if (cpp) { if (!Engine.dressed) Engine.dress(People.CAST.soldiers.map(p => bodyOf(People.make(p.id, '#ffffff'))), GUN, THIN); Engine.look(reach, !low, glow); }
@@ -233,7 +233,12 @@ function createTDMView(world, cpp, stage) {
   return {
     canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, cpp: !!cpp, get load() { return { ...renderer.info.render }; }, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
     flinch(id) { const q = men.get(id); if (q) { q.ouch = 1; q.side = Math.random() < .5 ? -1 : 1; } }, toss(id) { const q = men.get(id); if (q) { q.toss = 1; q.hot = .9; } },
-    muzzle: id => men.get(id)?.muzzle, puff: (x, y, z, head) => spray(V(x, y, z), head ? 14 : 7, head ? '#ffd76a' : '#b8372c', 3),
+    muzzle: id => men.get(id)?.muzzle, // A hit on a player: a green splash that goes on the way the bullet went. big is more than 1 for the last hit.
+    puff(x, y, z, head, dx = 0, dz = 0, big = 1) {
+      const l = Math.hypot(dx, dz) || 1, to = V(camera.position.x - x, 0, camera.position.z - z), far = to.length(), p = V(x, y, z).addScaledVector(to, far > .8 ? .28 / far : 0), few = low ? .55 : 1, n = far > 45 ? .5 : 1;
+      if (cpp) Engine.splat(p, dx / l, dz / l, big * (1 + Math.min(.6, far / 90)), green ||= new T.Color(.07, .74, .36), Math.ceil((big > 1 ? 13 : big < 1 ? 3 : 6) * few * n), Math.ceil((big > 1 ? 26 : big < 1 ? 6 : 11) * few * n)); else spray(p, big > 1 ? 40 : 16, '#22c56a', 3.6);
+      if (head) spray(p, 12, '#ffd76a', 4);
+    },
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {

@@ -1,7 +1,7 @@
 // Loads the C++ engine (engine/engine.wasm) and passes the match on to it: maps, soldiers, weapons, name tags and effects.
 // Engine.can is false on phones without WebGL 2; Fire Circle then draws with three.js as before.
 const Engine = (() => {
-  const NAMES = ['yard', 'town', 'village'], V = 1, SOLDIER = 60, TAGS = 70, files = {}, live = new Map(), tags = new Map();
+  const NAMES = ['yard', 'town', 'village'], V = 1, CODE = 2, SOLDIER = 60, TAGS = 70, files = {}, live = new Map(), tags = new Map();
   let E = null, gl = null, canvas = null, list = null, booting = null, chain = Promise.resolve(), shown = -1, want = -1, size = 0, aniso = null, dead = false, lookNow = [1, 1, 1.7];
   const get = async (src, kind) => { const r = await fetch(src); if (!r.ok) throw new Error(src); return r[kind](); };
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
@@ -18,7 +18,7 @@ const Engine = (() => {
   };
   const boot = async () => {
     canvas ||= document.createElement('canvas'); gl = canvas.getContext('webgl2', { alpha: false, antialias: !Quality.low, powerPreference: 'high-performance' }); if (!gl) throw new Error('no WebGL 2');
-    if (!window.SquadEngine) await script('engine/engine.js?v=' + V); const M = await SquadEngine({ locateFile: f => `engine/${f}?v=${V}`, print: () => {}, printErr: t => console.error(t) });
+    if (!window.SquadEngine) await script('engine/engine.js?v=' + CODE); const M = await SquadEngine({ locateFile: f => `engine/${f}?v=${CODE}`, print: () => {}, printErr: t => console.error(t) });
     M.GL.makeContextCurrent(M.GL.registerContext(gl, { majorVersion: 2, minorVersion: 0, enableExtensionsByDefault: true })); E = M; aniso = gl.getExtension('EXT_texture_filter_anisotropic'); E._start(); size = E._man_size(); live.clear(); tags.clear(); shown = -1; E._screen(canvas.width, canvas.height);
     list ||= await get(`engine/pictures.json?v=${V}`, 'json'); api.dressed = false;
   };
@@ -51,7 +51,7 @@ const Engine = (() => {
     },
     size(w, h) { if (!canvas) return; canvas.width = w; canvas.height = h; E?._screen(w, h); },
     look(q, fine, light) { lookNow = [q, fine ? 1 : 0, light]; if (E) E._look_of(...lookNow); },
-    shot: (a, b) => E?._shot(a.x, a.y, a.z, b.x, b.y, b.z), hole: (p, n) => E?._hole(p.x, p.y, p.z, n.x, n.y, n.z), blast: (x, y, z) => E?._blast(x, y, z), spray: (p, n, c, power, up = 1, s = .035) => E?._spray(p.x, p.y, p.z, n, c.r, c.g, c.b, power, up, s),
+    shot: (a, b) => E?._shot(a.x, a.y, a.z, b.x, b.y, b.z), hole: (p, n) => E?._hole(p.x, p.y, p.z, n.x, n.y, n.z), blast: (x, y, z) => E?._blast(x, y, z), splat: (p, dx, dz, big, c, clouds, drops) => E?._splat(p.x, p.y, p.z, dx, dz, big, c.r, c.g, c.b, clouds, drops), spray: (p, n, c, power, up = 1, s = .035) => E?._spray(p.x, p.y, p.z, n, c.r, c.g, c.b, power, up, s),
     // men: [{ who, team, gun, x, y, z, flash, turn, muzzle, mesh, hand }], mesh being the posed three.js body and hand the weapon. own: the same for first person.
     draw(dt, cam, men, balls, labels, own) {
       if (!E || dead) return null; if (shown !== want) men = balls = labels = own = null;

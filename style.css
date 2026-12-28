@@ -84,6 +84,7 @@ body.locked,body.inplay{overflow:hidden}
 .scope::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ff3b30}
 .hit{left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:0;background:linear-gradient(45deg,#0000 47%,#fff 47% 53%,#0000 53%),linear-gradient(-45deg,#0000 47%,#fff 47% 53%,#0000 53%);clip-path:polygon(0 0,33% 0,33% 33%,67% 33%,67% 0,100% 0,100% 100%,67% 100%,67% 67%,33% 67%,33% 100%,0 100%,0 0)}
 .hit.on{opacity:1}.hit.on.head{filter:sepia(1) saturate(9) hue-rotate(-35deg)}
+.hit.kill{scale:1.5;filter:sepia(1) saturate(14) hue-rotate(-50deg)}
 .hurt{inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#c8140ab0)}
 .dir{left:50%;top:50%;width:230px;height:230px;opacity:0;background:conic-gradient(from -24deg,#ff3b30 48deg,#0000 0);border-radius:50%;-webkit-mask:radial-gradient(circle,#0000 100px,#000 101px 112px,#0000 113px);mask:radial-gradient(circle,#0000 100px,#000 101px 112px,#0000 113px)}
 .hp{left:50%;bottom:var(--b);transform:translateX(-50%);width:min(240px,32%);text-align:center;font-weight:800;font-size:19px}.hp i{display:block;height:9px;margin-top:2px;border-radius:5px;background:linear-gradient(90deg,#fff,#fff) 0/var(--v) 100% no-repeat,#0009}.hp.low{color:#ff8a80}.hp.low i{background-image:linear-gradient(90deg,#ff4a3d,#ff4a3d)}.hp.shield i{background-image:linear-gradient(90deg,#6db7ff,#6db7ff)}
