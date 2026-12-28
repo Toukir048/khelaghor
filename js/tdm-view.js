@@ -33,7 +33,7 @@ function createTDMView(world, cpp, stage) {
   const unit = new T.BoxGeometry(1, 1, 1), sized = {};
   // a plain box whose surface keeps its real-world scale
   const rect = (w, h, d) => sized[[w, h, d]] ||= (() => { const g = new T.BoxGeometry(w, h, d), n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) { const sx = Math.abs(n.getX(i)) > .5, sy = Math.abs(n.getY(i)) > .5; u.setXY(i, u.getX(i) * (sx ? d : w) / 1.7 + w, u.getY(i) * (sy ? d : h) / 1.7 + h); } return g; })();
-  const kit = { T, V, scene, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }, village = !world && TDM.shown > 1; if (cpp); else if (world) world(kit); else if (village) Land.village(kit); else {
+  const kit = { T, V, scene, camera, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }, village = !world && TDM.shown > 1; if (cpp); else if (world) world(kit); else if (village) Land.village(kit); else {
   /* ---- the yard ---- */
   const town = TDM.shown === 1, lists = { house: [], box: [], crate: [], wall: [], bits: [], drum: [] }, TINT = ['#a8402e', '#2c5f92', '#b9762a', '#3a7463', '#8a929a', '#7e3340'];
   const bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(rect(w, h, d), col, x, y, z));

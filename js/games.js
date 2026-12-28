@@ -4,7 +4,7 @@ const CATALOG = (() => {
   return [
     { id: 'tdm', name: 'Fire Circle', art: 'c-tdm.webp', pads: true, files: [...battle, 'engine', 'tdm'], score: () => `${Store.get('tdm.stats', {}).k || 0} kills` },
     { id: 'cubes', name: 'Block Island', art: 'c-cubes.webp', pads: true, files: [...people, 'cubes-world', 'cubes-life', 'cubes-dragon', 'cubes-orders', 'blockman', 'cubes-view', 'cubes'], score: () => `${Store.get('cubes.stats', {}).b || 0} built` },
-    { id: 'hide', name: 'Hide and Seek', art: 'p-hide.webp', pads: true, files: [...battle, 'stage', 'wardrobe', 'avatar', 'hide-maps', 'hide-build', 'hide-sim', 'hide'], score: won('hide.stats') },
+    { id: 'hide', name: 'Hide and Seek', art: 'p-hide.webp', pads: true, files: [...battle, 'stage', 'wardrobe', 'avatar', 'hide-things', 'hide-maps', 'hide-build', 'hide-sim', 'hide'], score: won('hide.stats') },
     { id: 'headball', name: 'Header Soccer', art: 'p-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },
     { id: 'ludo', name: 'Ludo', art: 'p-ludo.webp', files: ['people', 'ludo-rules', 'ludo-view', 'dice', 'ludo'], score: won('ludo.stats') },
     { id: 'chess', name: 'Chess', art: 'c-chess.webp', files: ['chess-rules', 'chess-view', 'chess'], score: won('chess.stats') },

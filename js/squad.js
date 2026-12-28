@@ -10,7 +10,7 @@ const Squad = (() => {
     place: (n, max, gap) => { const a = SIDE.slice(0, max), m = (Math.max(...a) + Math.min(...a)) / 2, x = (SIDE[n] - m) * gap; return { x, back: Math.abs(x) * .16, turn: x * .11 }; },
     // the map or the kind of game: a picture with its name, and arrows for the one who may choose
     card({ names, at, pics, sub, set }) {
-      const t = el('b'), pic = el('i'), dots = names.length > 1 && set ? el('em', {}, ...names.map(() => el('i'))) : '', show = () => { t.textContent = names[at]; pic.style.backgroundImage = pics[at] ? `url(img/map/${pics[at]}.webp?v=2)` : ''; if (dots) [...dots.children].forEach((d, i) => d.classList.toggle('on', i === at)); }, a = (k, d, w) => { const b = UI.btn('', () => { at = (at + d + names.length) % names.length; show(); set(at); }, 'sqar'); b.innerHTML = S(SMALL[k]); b.setAttribute('aria-label', w); return b; };
+      const t = el('b'), pic = el('i'), dots = names.length > 1 && set ? el('em', {}, ...names.map(() => el('i'))) : '', show = () => { t.textContent = names[at]; pic.style.backgroundImage = pics[at] ? `url(img/map/${pics[at]}.webp?v=3)` : ''; if (dots) [...dots.children].forEach((d, i) => d.classList.toggle('on', i === at)); }, a = (k, d, w) => { const b = UI.btn('', () => { at = (at + d + names.length) % names.length; show(); set(at); }, 'sqar'); b.innerHTML = S(SMALL[k]); b.setAttribute('aria-label', w); return b; };
       show(); return el('div', { className: 'sqcard' }, pic, ...(set && names.length > 1 ? [a('left', -1, 'Previous')] : []), el('span', {}, el('small', { textContent: sub }), t, dots), ...(set && names.length > 1 ? [a('right', 1, 'Next')] : []));
     },
     // a button with a small picture in front of its words

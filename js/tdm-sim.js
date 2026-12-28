@@ -83,8 +83,11 @@ const TDM = (() => {
 
   /* ---- geometry ---- */
   const dirOf = (yaw, pitch) => { const c = Math.cos(pitch); return [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]; };
+  // A box may stand at an angle: o is its middle (x, z), the way its long side runs, and half its length and depth.
+  const inside = (b, x, z, pad = 0) => { if (x <= b.x0 - pad || x >= b.x1 + pad || z <= b.z0 - pad || z >= b.z1 + pad) return false; if (!b.o) return true; const [cx, cz, ux, uz, hl, ht] = b.o, px = x - cx, pz = z - cz; return Math.abs(px * ux + pz * uz) < hl + pad && Math.abs(-px * uz + pz * ux) < ht + pad; };
+  const askew = (o, y0, y1) => { const [, , ux, uz, hl, ht] = o, w = Math.abs(ux) * hl + Math.abs(uz) * ht, d = Math.abs(uz) * hl + Math.abs(ux) * ht; return { x0: o[0] - w, x1: o[0] + w, z0: o[1] - d, z1: o[1] + d, y0, y1, o }; };
   function hitBox(b, o, d, max) {
-    let a = 0, z = max;
+    let a = 0, z = max; if (b.o) { const [cx, cz, ux, uz, hl, ht] = b.o, px = o[0] - cx, pz = o[2] - cz; o = [px * ux + pz * uz, o[1], -px * uz + pz * ux]; d = [d[0] * ux + d[2] * uz, d[1], -d[0] * uz + d[2] * ux]; b = { x0: -hl, x1: hl, z0: -ht, z1: ht, y0: b.y0, y1: b.y1 }; }
     for (const [p, q, l, h] of [[o[0], d[0], b.x0, b.x1], [o[1], d[1], b.y0, b.y1], [o[2], d[2], b.z0, b.z1]]) {
       if (Math.abs(q) < 1e-9) { if (p < l || p > h) return -1; continue; }
       let s = (l - p) / q, e = (h - p) / q; if (s > e) [s, e] = [e, s]; if (s > a) a = s; if (e < z) z = e; if (a > z) return -1;
@@ -124,14 +127,16 @@ const TDM = (() => {
     const h = height(p), here = near(p.x, p.z); let wall = null;
     for (const b of here) {
       if (p.y >= b.y1 - .28 || p.y + h <= b.y0) continue;
-      const nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= rad) continue; if (p.soft && (p.vx * dx + p.vz * dz) < -.6 * d * Math.hypot(p.vx, p.vz)) wall = { b, side: Math.abs(dx) > Math.abs(dz) ? 'x' : 'z', way: Math.abs(dx) > Math.abs(dz) ? -Math.sign(dx) : -Math.sign(dz) };
-      if (d > 1e-6) { p.x = nx + dx / d * rad; p.z = nz + dz / d * rad; }
-      else { const q = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = q.indexOf(Math.min(...q)); if (m === 0) p.x = b.x0 - rad; else if (m === 1) p.x = b.x1 + rad; else if (m === 2) p.z = b.z0 - rad; else p.z = b.z1 + rad; }
+      const [cx, cz, ux, uz, hl, ht] = b.o || [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1, 0, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2], qx = p.x - cx, qz = p.z - cz; let u = qx * ux + qz * uz, v = -qx * uz + qz * ux; const nu = Math.max(-hl, Math.min(u, hl)), nv = Math.max(-ht, Math.min(v, ht)), du = u - nu, dv = v - nv, d = Math.hypot(du, dv); if (d >= rad) continue;
+      if (p.soft) { const vu = p.vx * ux + p.vz * uz, vv = -p.vx * uz + p.vz * ux; if (vu * du + vv * dv < -.6 * d * Math.hypot(vu, vv)) wall = { cx, cz, ux, uz, hl, ht, side: Math.abs(du) > Math.abs(dv), way: Math.abs(du) > Math.abs(dv) ? -Math.sign(du) : -Math.sign(dv), along: Math.abs(du) > Math.abs(dv) ? vv : vu }; }
+      if (d > 1e-6) { u = nu + du / d * rad; v = nv + dv / d * rad; }
+      else { const q = [u + hl, hl - u, v + ht, ht - v], m = q.indexOf(Math.min(...q)); if (m === 0) u = -hl - rad; else if (m === 1) u = hl + rad; else if (m === 2) v = -ht - rad; else v = ht + rad; }
+      p.x = cx + u * ux - v * uz; p.z = cz + u * uz + v * ux;
     }
     // soft: walking straight into the edge of a door or a cupboard leads you round it, instead of stopping you there
-    if (wall && (fx || fy)) { const { b, side, way } = wall, u = side === 'x' ? 'z' : 'x', lo = b[u + '0'] - rad - .02, hi = b[u + '1'] + rad + .02, along = u === 'x' ? p.vx : p.vz, ways = [[lo, p[u] - lo - along * .12], [hi, hi - p[u] + along * .12]].sort((q, r) => q[1] - r[1]); for (const [to] of ways) { const gap = Math.abs(to - p[u]); if (gap > .8) continue; const x = side === 'x' ? p.x + way * .35 : to, z = side === 'x' ? to : p.z + way * .35; if (near(x, z).some(q => p.y < q.y1 - .28 && p.y + h > q.y0 && x > q.x0 - rad + .01 && x < q.x1 + rad - .01 && z > q.z0 - rad + .01 && z < q.z1 + rad - .01)) continue; p[u] += Math.sign(to - p[u]) * Math.min(gap, s * .8 * dt); break; } }
+    if (wall && (fx || fy)) { const { cx, cz, ux, uz, hl, ht, side, way, along } = wall, qx = p.x - cx, qz = p.z - cz, u = qx * ux + qz * uz, v = -qx * uz + qz * ux, now = side ? v : u, end = (side ? ht : hl) + rad + .02, ways = [[-end, now + end - along * .12], [end, end - now + along * .12]].sort((q, r) => q[1] - r[1]); for (const [to] of ways) { const gap = Math.abs(to - now); if (gap > .8) continue; const tu = side ? u + way * .35 : to, tv = side ? to : v + way * .35, x = cx + tu * ux - tv * uz, z = cz + tu * uz + tv * ux; if (near(x, z).some(q => p.y < q.y1 - .28 && p.y + h > q.y0 && inside(q, x, z, rad - .01))) continue; const go = Math.sign(to - now) * Math.min(gap, s * .8 * dt); if (side) { p.x -= go * uz; p.z += go * ux; } else { p.x += go * ux; p.z += go * uz; } break; } }
     p.x = Math.max(rad - HX, Math.min(HX - rad, p.x)); p.z = Math.max(rad - HZ, Math.min(HZ - rad, p.z));
-    let floor = 0; for (const b of here) if (b.y1 > floor && b.y1 <= p.y + .3 && p.x > b.x0 - .25 && p.x < b.x1 + .25 && p.z > b.z0 - .25 && p.z < b.z1 + .25) floor = b.y1;
+    let floor = 0; for (const b of here) if (b.y1 > floor && b.y1 <= p.y + .3 && inside(b, p.x, p.z, .25)) floor = b.y1;
     p.y += p.vy * dt; if (p.y <= floor) { p.y = floor; p.vy = 0; p.ground = true; } else p.ground = p.ground && p.y - floor < .02;
   }
 
@@ -284,6 +289,6 @@ const TDM = (() => {
     });
     return g;
   }
-  return { MODES, MAPS, HOMES, HOMES2, STREAM, ROADS, near, zone, map, get size() { return [HX, HZ]; }, get shown() { return shown; }, hitBox, world, height, TALL, LOW, GOAL, TEAM, GUNS, LEVELS, BOXES, create, move, ray, dirOf, eye, shoulder, clearLine };
+  return { MODES, MAPS, HOMES, HOMES2, STREAM, ROADS, near, zone, map, get size() { return [HX, HZ]; }, get shown() { return shown; }, hitBox, world, height, TALL, LOW, GOAL, TEAM, GUNS, LEVELS, BOXES, create, move, ray, dirOf, eye, shoulder, clearLine, inside, askew };
 })();
 if (typeof module !== 'undefined') module.exports = TDM;
