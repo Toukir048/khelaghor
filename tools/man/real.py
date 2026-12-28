@@ -1,6 +1,6 @@
 import bpy,math,glob,os,sys
 from mathutils import Matrix,Vector,Quaternion
-A='/home/claude/rb/av/'
+A='Rocketbox/Assets/Avatars/'
 def reset():bpy.ops.wm.read_factory_settings(use_empty=True)
 def tree(name):
     m=bpy.data.materials.new(name);m.use_nodes=True;return m,m.node_tree.nodes,m.node_tree.links
