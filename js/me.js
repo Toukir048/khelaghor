@@ -6,6 +6,17 @@ const UI = {
   busy(b, job) { if (typeof job?.then !== 'function') return job; const t = setTimeout(() => { b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); }, 90), end = () => { clearTimeout(t); clearTimeout(stop); b.classList.remove('busy'); b.removeAttribute('aria-busy'); }, stop = setTimeout(end, 25000); job.then(end, end); return job; },
   // for work that keeps the phone busy: the spinner is on the screen before it begins
   big: (text, f, cls = '') => UI.btn(text, f && (async e => { await new Promise(r => { const t = setTimeout(r, 160); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }); return f(e); }), cls),
+  // A board game's board: as large as fits beside the other boxes. It is measured, so it holds on every screen and every browser.
+  // ratio: width by height; cols: room the columns beside the board need when the phone lies on its side
+  board(box, mid, ratio, cols, max = 720) {
+    const fit = () => {
+      if (!box.clientWidth) return; const c = getComputedStyle(box), n = v => parseFloat(v) || 0, W = box.clientWidth - n(c.paddingLeft) - n(c.paddingRight), H = box.clientHeight - n(c.paddingTop) - n(c.paddingBottom), wide = !!box.closest('.wide'), rest = wide ? 0 : [...box.children].reduce((q, e) => e === mid || e.classList.contains('lobby') ? q : q + e.offsetHeight + n(c.rowGap), 0);
+      const w = Math.floor(Math.max(120, Math.min(W - (wide ? cols : 0), (H - rest) * ratio, wide ? 1e4 : max))) + 'px'; if (box.style.getPropertyValue('--bw') !== w) box.style.setProperty('--bw', w);
+    };
+    // a long press on the board belongs to the game, not to "copy"
+    mid.addEventListener('contextmenu', e => e.preventDefault()); mid.addEventListener('selectstart', e => e.preventDefault());
+    const o = new ResizeObserver(fit); o.observe(box); for (const e of box.children) if (e !== mid && !e.classList.contains('lobby')) o.observe(e); addEventListener('resize', fit); fit(); return () => { o.disconnect(); removeEventListener('resize', fit); };
+  },
   wait: text => { const p = UI.el('p', { className: 'linking', textContent: text }); p.setAttribute('role', 'status'); return p; },
   // a framed panel with its title set into the top line
   panel: (title, ...rows) => UI.el('fieldset', { className: 'frame' }, ...(title ? [UI.el('legend', { textContent: title })] : []), ...rows),

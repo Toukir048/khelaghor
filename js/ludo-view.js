@@ -67,7 +67,7 @@ const LudoView = (() => {
   };
   let boards = {}, pawns = null, scale = 0;
   const ready = k => { if (scale === k) return; scale = k; boards = {}; pawns = COLOR.map(C => sheet(k * 1.3, 60, 74, g => pawn(g, C))); };
-  const board = (ctx, kind, view, k) => { ready(k); const id = kind + (kind === 'snake' ? '' : view); boards[id] ||= sheet(k, W, W, g => kind === 'snake' ? snakeBoard(g) : ludoBoard(g, view)); ctx.drawImage(boards[id], 0, 0, W, W); };
+  const board = (ctx, kind, view, k) => { ready(k); const id = kind + (kind === 'snake' ? '' : view); boards[id] ||= sheet(k, W, W, g => kind === 'snake' ? snakeBoard(g) : ludoBoard(g, view)); ctx.save(); ctx.beginPath(); ctx.moveTo(8, 0); ctx.arcTo(W, 0, W, W, 8); ctx.arcTo(W, W, 0, W, 8); ctx.arcTo(0, W, 0, 0, 8); ctx.arcTo(0, 0, W, 0, 8); ctx.closePath(); ctx.clip(); ctx.drawImage(boards[id], 0, 0, W, W); ctx.restore(); };
   const piece = (ctx, seat, x, y, size = 1, lift = 0) => { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(x + 3 * size, y + 7 * size, 16 * size * (1 - lift / 120), 7 * size * (1 - lift / 120), 0, 0, TAU); ctx.fill(); ctx.drawImage(pawns[seat], x - 30 * size, y - lift + 9 * size - 65 * size, 60 * size, 74 * size); };
   return { W, COLOR, ludoSpot, snakeSpot, slide: paths, board, piece, spin };
 })();

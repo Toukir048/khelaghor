@@ -9,7 +9,7 @@ GAMES.push({
     /* ---- the table ---- */
     const player = () => { const pic = el('i', { className: 'cpic' }), who = el('b'), took = el('span', { className: 'ctook' }), clock = el('time'), box = el('div', { className: 'cbar' }, pic, el('div', {}, who, took), clock); return { box, pic, who, took, clock }; };
     const up = player(), low = player(), mid = el('div', { className: 'lboard' }), say = el('p', { className: 'csay' }), list = el('ol', { className: 'cmoves', tabIndex: 0 }), acts = el('div', { className: 'cacts' }), side1 = el('div', { className: 'cside' }, say, list, acts), panel = el('div', { className: 'lobby' }), wide = el('div', { className: 'ludo chess' }, up.box, mid, low.box, side1, panel); say.setAttribute('role', 'status'); list.setAttribute('aria-label', 'Moves'); root.append(wide);
-    const [cv, ctx] = makeCanvas(mid, V.W, V.H, 'Chess board'), K = cv.width / V.W, ICON = {
+    const [cv, ctx] = makeCanvas(mid, V.W, V.H, 'Chess board'), K = cv.width / V.W, unfit = UI.board(wide, mid, V.W / V.H, 344), ICON = {
       undo: '<path d="M9 7 4 12l5 5M4.500 12H15a5 5 0 0 1 0 10h-2"/>', flip: '<path d="M7 4v15m0-15L3.500 7.500M7 4l3.500 3.500M17 20V5m0 15 3.500-3.500M17 20l-3.500-3.500"/>', draw: '<path d="M5 9h14M5 15h14"/>', flag: '<path d="M6 21V4m0 0h11l-2.500 4L17 12H6"/>', menu: '<path d="M5 7h14M5 12h14M5 17h14"/>', result: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8"/>' };
     const act = (icon, text, run) => { const b = btn('', run); b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[icon]}</svg>`; b.append(el('span', { textContent: text })); return b; };
 
@@ -122,7 +122,7 @@ GAMES.push({
     menu(); V.load().then(() => { ready = true; dirty = true; document.fonts?.ready.then(() => { dirty = true; }); }, () => { api.hint('The pieces did not load. Check your internet.'); }); loop();
     return {
       key(k) { if (!my() || wide.dataset.ask) return false; if (k === 'space') { if (cur < 0) cur = s.g.king[s.g.t]; else if (sel >= 0 && want(sel, cur)) { /* played */ } else choose(own(cur) && sel !== cur ? cur : -1); dirty = true; return true; } const d = { left: -1, right: 1, up: 16, down: -16 }[k]; if (!d) return false; if (cur < 0) cur = s.g.king[s.g.t]; else { const q = cur + (view ? -d : d); if (!(q & 136)) cur = q; } dirty = true; return true; },
-      destroy() { keepClock(); dead = true; clearInterval(timer); think++; Chess.rest(); cancelAnimationFrame(raf); removeEventListener('pagehide', bye); room?.close(); }
+      destroy() { unfit(); keepClock(); dead = true; clearInterval(timer); think++; Chess.rest(); cancelAnimationFrame(raf); removeEventListener('pagehide', bye); room?.close(); }
     };
   }
 });

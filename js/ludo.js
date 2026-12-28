@@ -15,7 +15,7 @@ GAMES.push({
       const box = el('div', { className: 'corner c' + n }, die, el('div', {}, who, rank)); return { box, die, cube, who, rank, x: 0, y: 0 };
     };
     const corners = [0, 1, 2, 3].map(corner); wide.append(el('div', { className: 'lrow' }, corners[1].box, corners[2].box), mid, el('div', { className: 'lrow' }, corners[0].box, corners[3].box)); root.append(wide);
-    const [cv, ctx] = makeCanvas(mid, W, W, 'Ludo board'), K = cv.width / W; wide.append(panel);
+    const TOP = 46, [cv, ctx] = makeCanvas(mid, W, W + TOP, 'Ludo board'), K = cv.width / W; ctx.translate(0, TOP); wide.append(panel); const unfit = UI.board(wide, mid, 1, 196);   // the canvas is higher than the board, so that a piece in the top row keeps its head
     const spotOf = seat => corners[((seat - view) % 4 + 4) % 4];
     const turnDie = (c, v, roll) => { const [x, y] = FACE[v]; if (roll) { c.x += 720; c.y += 720; } const X = c.x + x, Y = c.y + y; c.cube.style.transition = roll ? 'transform .7s cubic-bezier(.2,.7,.3,1)' : 'none'; c.cube.style.transform = `rotateX(${X}deg) rotateY(${Y}deg)`; };
 
@@ -38,7 +38,7 @@ GAMES.push({
     const mine = i => !!s && !s.p[i].bot && (!online || s.p[i].id === room?.me), quiet = () => performance.now() - animAt >= animFor;
     const canPick = () => phase === 'play' && s.ph === 'move' && mine(s.turn) && s.opts.length > 0 && quiet();
     const draw = () => {
-      ctx.clearRect(0, 0, W, W); const k = s ? s.kind : kind; LudoView.board(ctx, k, view, K); if (!s) return; const now = performance.now(), dt = now - animAt, ev = s.ev?.k === 'move' && dt < animFor ? s.ev : null, list = [];
+      ctx.clearRect(0, -TOP, W, W + TOP); const k = s ? s.kind : kind; LudoView.board(ctx, k, view, K); if (!s) return; const now = performance.now(), dt = now - animAt, ev = s.ev?.k === 'move' && dt < animFor ? s.ev : null, list = [];
       if (s.kind !== 'snake' && phase === 'play') { const c = ((s.p[s.turn].seat - view) % 4 + 4) % 4, [x, y] = LudoView.spin([3, 12], c); ctx.strokeStyle = `rgba(255,255,255,${.45 + .4 * Math.sin(now / 260)})`; ctx.lineWidth = 7; ctx.strokeRect(x * 40 - 114, y * 40 - 114, 228, 228); }
       const walk = ev ? steps(ev) * STEP * (ev.from < 0 ? 2 : 1) : 0, pick = canPick();
       s.p.forEach((p, i) => p.pos.forEach((pos, t) => {
@@ -85,8 +85,8 @@ GAMES.push({
     const roll = () => { if (s.ph !== 'roll') return; Ludo.roll(s, 1 + Math.floor(Math.random() * 6)); push(); run(); }, pick = t => { if (s.ph !== 'move' || !s.opts.includes(t)) return; Ludo.pick(s, t); push(); run(); }, settle = () => { Ludo.settle(s); push(); run(); };
     const act = m => { if (host()) m.p === undefined ? roll() : pick(m.p); else { room.send({ t: 'i', a: s.a, ...m }); if (m.p === undefined) { const c = spotOf(s.p[s.turn].seat); c.die.disabled = true; c.die.classList.remove('go'); } } };
     const tapDie = n => { if (phase === 'play' && s.ph === 'roll' && mine(s.turn) && spotOf(s.p[s.turn].seat) === corners[n] && quiet()) act({}); };
-    cv.addEventListener('pointerdown', e => {
-      if (phase !== 'play') return; if (s.ph === 'roll') { if (mine(s.turn) && quiet() && !online && s.kind === 'snake') act({}); return; } if (!canPick()) return; keyed = false; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * W; let best = null, d = 44; for (const q of spots) { const l = Math.hypot(q.x - x, q.y - y); if (l < d) { d = l; best = q; } } if (best) act({ p: best.t });
+    mid.addEventListener('pointerdown', e => {
+      if (phase !== 'play') return; if (s.ph === 'roll') { if (mine(s.turn) && quiet() && !online && s.kind === 'snake') act({}); return; } if (!canPick()) return; keyed = false; const r = mid.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * W; let best = null, d = 44; for (const q of spots) { const l = Math.hypot(q.x - x, q.y - y); if (l < d) { d = l; best = q; } } if (best) act({ p: best.t });
     });
 
     /* ---- start and end ---- */
@@ -142,7 +142,7 @@ GAMES.push({
     const invited = (/^#ludo-([A-Z0-9]{5})$/i.exec(location.hash)?.[1] || '').toUpperCase(), bye = () => room?.close(); if (invited) step = 'net'; addEventListener('pagehide', bye); menu(); loop(); document.fonts?.ready.then(() => {});
     return {
       key(k) { if (phase !== 'play') return false; if (k === 'space') { if (s.ph === 'roll') { if (mine(s.turn) && quiet()) act({}); } else if (canPick()) { if (!keyed) { keyed = true; sel = 0; } else act({ p: s.opts[sel % s.opts.length] }); } return true; } if ((k === 'left' || k === 'right') && canPick()) { if (!keyed) { keyed = true; sel = 0; } else sel = (sel + (k === 'left' ? s.opts.length - 1 : 1)) % s.opts.length; return true; } return false; },
-      destroy() { dead = true; clearTimeout(timer); hush(); cancelAnimationFrame(raf); removeEventListener('pagehide', bye); room?.close(); }
+      destroy() { unfit(); dead = true; clearTimeout(timer); hush(); cancelAnimationFrame(raf); removeEventListener('pagehide', bye); room?.close(); }
     };
   }
 });
