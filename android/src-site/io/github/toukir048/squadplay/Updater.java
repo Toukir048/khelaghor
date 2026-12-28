@@ -1,4 +1,4 @@
-package io.github.toukir048.khelaghor;
+package io.github.toukir048.squadplay;
 
 import android.app.PendingIntent;
 import android.content.Intent;
@@ -20,7 +20,7 @@ class Updater implements Runnable {
       PackageInstaller.Session s = null;
       HttpURLConnection c = null;
       try {
-        c = (HttpURLConnection) new URL(Main.HOME + "app/Khelaghor.apk?t=" + System.currentTimeMillis()).openConnection();
+        c = (HttpURLConnection) new URL(Main.HOME + "app/SquadPlay.apk?t=" + System.currentTimeMillis()).openConnection();
         c.setUseCaches(false);
         c.setConnectTimeout(15000);
         c.setReadTimeout(20000);
@@ -33,7 +33,7 @@ class Updater implements Runnable {
         int id = p.createSession(o);
         s = p.openSession(id);
         InputStream in = c.getInputStream();
-        OutputStream out = s.openWrite("khelaghor", 0, all);
+        OutputStream out = s.openWrite("squadplay", 0, all);
         byte[] part = new byte[65536];
         int k, shown = -1;
         while ((k = in.read(part)) > 0) {

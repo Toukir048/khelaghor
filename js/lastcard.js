@@ -165,7 +165,7 @@ GAMES.push({
     const quit = (msg = '') => { const r = room; room = null; r?.close(); online = false; menu(msg); };
     const connect = code => {
       room?.close(); phase = 'wait'; card(el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit()));
-      room = Room.open({ prefix: 'khelaghor-lastcard-', code, max: 4, card: { name, who: 0 }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data,
+      room = Room.open({ prefix: 'squadplay-lastcard-', code, max: 4, card: { name, who: 0 }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data,
         left(id) { const i = online && s && phase === 'play' ? s.p.findIndex(p => p.id === id && !p.bot) : -1; if (i < 0) return; Object.assign(s.p[i], { bot: true, id: -1, name: (s.p[i].name + ' bot').slice(0, 16) }); s.a++; s.ev = null; dueFor = -1; push(); } } });
     };
     const lobby = () => {

@@ -3,7 +3,7 @@ GAMES.push({
   icon: '<path d="M4 17h19l2-3h11v4H26l-2 3h-6l-2 7h-5l2-7H9l-5 4z" fill="#5b6470"/><circle cx="29" cy="28" r="7" fill="none" stroke="#e2352b" stroke-width="2.5"/><path d="M29 18v6M29 32v6M19 28h6M33 28h6" stroke="#e2352b" stroke-width="2.5"/>',
   summary: () => `${Store.get('tdm.stats', {}).k || 0} kills`,
   mount(root, api) {
-    const PREFIX = 'khelaghor-tdm-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', BOTS = ['Shaheen', 'Baaz', 'Doel', 'Tiya', 'Moyna', 'Kokil', 'Shalik', 'Eagle', 'Chil', 'Tuntuni', 'Kobutor', 'Machranga', 'Fingey', 'Babui', 'Payra', 'Shokun', 'Bok', 'Pecha', 'Dahuk', 'Kak'], TEAMS = ['Blue', 'Orange'], touch = matchMedia('(pointer:coarse)').matches;
+    const PREFIX = 'squadplay-tdm-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', BOTS = ['Shaheen', 'Baaz', 'Doel', 'Tiya', 'Moyna', 'Kokil', 'Shalik', 'Eagle', 'Chil', 'Tuntuni', 'Kobutor', 'Machranga', 'Fingey', 'Babui', 'Payra', 'Shokun', 'Bok', 'Pecha', 'Dahuk', 'Kak'], TEAMS = ['Blue', 'Orange'], touch = matchMedia('(pointer:coarse)').matches;
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
     const btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
     const poster = el('div', { className: 'poster' }), panel = el('div', { className: 'lobby' }); root.append(poster, panel);
@@ -54,7 +54,7 @@ GAMES.push({
 
     /* ---- network: the room creator hosts, everyone else connects to them ---- */
     const online = () => window.Peer ? Promise.resolve() : script('js/vendor/peerjs.min.js');
-    const peerOptions = () => ({ debug: 0, ...(window.KHELAGHOR_PEER || {}) });
+    const peerOptions = () => ({ debug: 0, ...(window.SQUADPLAY_PEER || {}) });
     const talk = p => Talk.start({ peer: p, me: () => me, list: () => roster, teams: () => mode === 0 }), addr = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 80);
     const shut = () => { Talk.stop(); const p = peer; peer = null; links = []; hostLink = null; isHost = false; sim = null; seen = -1; roster = []; p?.destroy(); clock?.(); clock = null; close3d(); };
     const leave = msg => { shut(); code = ''; Cloud.at(null); menu(typeof msg === 'string' ? msg : ''); };

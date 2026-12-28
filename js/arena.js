@@ -3,14 +3,14 @@ const Arena = {
   touch: matchMedia('(pointer:coarse)').matches, held: 0,
   // Full screen and a still picture: first either landscape side, then only the side that is in use, so tilting the phone never turns the game.
   async hold() {
-    const n = ++Arena.held; if (window.KhelaPhone?.turn) { KhelaPhone.turn('side'); return; } if (!Arena.touch) return;
+    const n = ++Arena.held; if (window.SquadPhone?.turn) { SquadPhone.turn('side'); return; } if (!Arena.touch) return;
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       if (n !== Arena.held) return; await screen.orientation?.lock?.('landscape');
       setTimeout(() => { const t = screen.orientation?.type; if (n === Arena.held && t?.startsWith('landscape')) screen.orientation.lock(t).catch(() => {}); }, 900);
     } catch { /* iPhone: the turned stage does the job */ }
   },
-  free() { Arena.held++; if (window.KhelaPhone?.turn) KhelaPhone.turn('home'); else try { screen.orientation?.unlock?.(); } catch { /* not locked */ } },
+  free() { Arena.held++; if (window.SquadPhone?.turn) SquadPhone.turn('home'); else try { screen.orientation?.unlock?.(); } catch { /* not locked */ } },
   open(canvas, onSize) {
     const el = document.createElement('div'); el.className = 'arena' + (Arena.touch ? ' touch' : ''); el.append(canvas); document.body.append(el); document.body.classList.add('inplay');
     const a = { el, turned: false, w: 0, h: 0 }, size = () => [document.documentElement.clientWidth, window.innerHeight], typing = () => !!document.activeElement?.matches?.('.arena input');

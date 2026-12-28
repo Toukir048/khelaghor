@@ -1,6 +1,6 @@
 {
- "name": "Khelaghor",
- "short_name": "Khelaghor",
+ "name": "SquadPlay",
+ "short_name": "SquadPlay",
  "start_url": "./",
  "display": "fullscreen",
  "orientation": "any",

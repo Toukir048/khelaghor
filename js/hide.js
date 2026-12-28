@@ -27,7 +27,7 @@ GAMES.push({
     const quit = (msg = '') => { room?.close(); room = null; online = false; stopClock?.(); stopClock = null; sim = null; close(); menu(typeof msg === 'string' ? msg : ''); look(); };
     const connect = code => {
       if (!view) return; room?.close(); phase = 'wait'; show(false, el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit())); points.clear(); turn = 0;
-      room = Room.open({ prefix: 'khelaghor-hide-', code, max: MAX, card: { name, look: Wardrobe.code(mine0()) }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data, left(id) { sim?.leave(id); } } }); maps();
+      room = Room.open({ prefix: 'squadplay-hide-', code, max: MAX, card: { name, look: Wardrobe.code(mine0()) }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data, left(id) { sim?.leave(id); } } }); maps();
     };
     const lobby = () => {
       phase = 'lobby'; maps(); const ul = el('ul'); for (let n = 0; n < MAX; n++) { const p = room.roster[n], li = el('li', { textContent: p ? p.name + (p.id === room.me ? ' (you)' : '') : bots && room.host ? 'Bot' : 'Empty' }); if (!p) li.className = 'empty'; else if (points.get(p.id)) li.append(el('b', { textContent: points.get(p.id) })); ul.append(li); }

@@ -99,7 +99,7 @@ GAMES.push({
     let busyT = -9, edits = [], nextEdit = 1, mineOut = [], mySeq = 0, seenEdit = 0, acked = new Map(), others = new Map(), stopClock = null, parts = [], asked = 0; const liveAt = {};
     const connect = code => {
       if (!view) return; room?.close(); phase = 'wait'; show(el('strong', { textContent: code ? 'Joining ' + code : 'Opening the island' }), btn('Cancel', () => quit())); edits = []; nextEdit = 1; mineOut = []; mySeq = 0; seenEdit = 0; acked = new Map(); others = new Map(); parts = []; mode = 'free';
-      room = Room.open({ prefix: 'khelaghor-cubes2-', code, max: MAX, card: { name, who }, on: { ready() { online = true; if (room?.host) { game = { ...fresh(), ...known('cubes.free') || {} }; game.bar = Array.isArray(game.bar) ? game.bar.slice(0, 8) : fresh().bar; game.cmd = { ...game.cmd }; enter().then(() => clock()); } else { asked = 0; clock(); } }, fail(t) { room = null; quit(t); }, roster() { if (ui.names) roster(); }, data, left(id) { others.delete(id); acked.delete(id); } } });
+      room = Room.open({ prefix: 'squadplay-cubes2-', code, max: MAX, card: { name, who }, on: { ready() { online = true; if (room?.host) { game = { ...fresh(), ...known('cubes.free') || {} }; game.bar = Array.isArray(game.bar) ? game.bar.slice(0, 8) : fresh().bar; game.cmd = { ...game.cmd }; enter().then(() => clock()); } else { asked = 0; clock(); } }, fail(t) { room = null; quit(t); }, roster() { if (ui.names) roster(); }, data, left(id) { others.delete(id); acked.delete(id); } } });
     };
     const clock = () => { stopClock?.(); stopClock = Room.clock(tick, 100); };
     // a free place next to someone, so friends start side by side and not inside each other

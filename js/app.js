@@ -76,7 +76,7 @@
   const go = () => { if (!play || state) return; state = 'on'; cab.classList.remove('front'); $('front').hidden = true; const o = $('overlay'), b = o.querySelector('button'); if (!o.hidden && b) { if (b.className === 'first' || /^(Resume|Play|Drive)/.test(b.textContent)) b.click(); else if (!o.querySelector('.alt')) o.append(UI.btn('Lobby', () => front(), 'alt')); } fit(); };
   $('go').onclick = go; const busy = () => !!game && state === 'on' && cab.classList.contains('quick');
   const idOf = hash => hash.slice(1).split('-')[0];   // #royale-ABCDE is an invite to a room
-  const filled = () => !!document.fullscreenElement, fill = () => { if (window.KhelaPhone || filled()) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* the window itself is filled anyway */ } };
+  const filled = () => !!document.fullscreenElement, fill = () => { if (window.SquadPhone || filled()) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch { /* the window itself is filled anyway */ } };
   const clear = () => { play?.destroy(); play = null; for (const x of ['stage', 'options', 'pad', 'hud']) $(x).innerHTML = ''; api.overlay(); state = ''; sheet(''); cab.classList.remove('front', 'quick', 'full', 'acting'); $('front').hidden = true; if (game) cab.classList.remove('g-' + game.id); $('options').replaceChildren(); $('setup').hidden = true; };
   let from = 0; const open = async id => {
     const next = CATALOG.find(g => g.id === id); if (!next) return home(); if (Gate.up) return;   // after the login
@@ -144,8 +144,8 @@
   // A saved copy of the page can be some minutes old. If the site has a newer one, load it once.
   const mine = /v=(\d+)/.exec(document.querySelector('script[src*="app.js"]')?.src || '')?.[1];
   if (mine && location.protocol === 'https:') fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
-    const next = /app\.js\?v=(\d+)/.exec(t)?.[1]; let tried = ''; try { tried = sessionStorage.getItem('khelaghor-new'); } catch { return; }
-    if (!next || +next <= +mine || tried === next || game) return; sessionStorage.setItem('khelaghor-new', next); location.reload();
+    const next = /app\.js\?v=(\d+)/.exec(t)?.[1]; let tried = ''; try { tried = sessionStorage.getItem('squadplay-new'); } catch { return; }
+    if (!next || +next <= +mine || tried === next || game) return; sessionStorage.setItem('squadplay-new', next); location.reload();
   }).catch(() => {});
   UI.still(); label(); tabs();
   // Nobody plays without an account. Whoever is not logged in sees the login page first; an invite to a room waits behind it.

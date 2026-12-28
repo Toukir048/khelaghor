@@ -69,6 +69,6 @@ const People = (() => {
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; if (!own) s.playbackRate.value = .97 + Math.random() * .06; g.gain.value = volume * Store.get('voicevol', 100) / 100; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(ac.destination); } else g.connect(ac.destination); s.start(); mine.node = s; mine.until = performance.now() / 1000 + b.duration;
   };
   const warm = (ac, sex, kinds) => { if (ac) for (const k of kinds) for (let i = 1; i <= LINES[k]; i++) clip(ac, `${sex}_${k}${i}`); };
-  addEventListener('khelaghor-voice', () => { if (!Voices.on) { try { now?.node?.stop(); } catch { /* ended */ } now = null; } });
+  addEventListener('squadplay-voice', () => { if (!Voices.on) { try { now?.node?.stop(); } catch { /* ended */ } now = null; } });
   return { CAST, load, libs: base, make, say, warm };
 })();

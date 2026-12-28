@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Delete your account | Khelaghor</title>
-<meta name="description" content="Delete your Khelaghor account and everything saved with it.">
-<link rel="canonical" href="https://toukir048.github.io/khelaghor/delete-account.html">
+<title>Delete your account | SquadPlay</title>
+<meta name="description" content="Delete your SquadPlay account and everything saved with it.">
+<link rel="canonical" href="https://toukir048.github.io/squadplay/delete-account.html">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="legal.css?v=35">
+<link rel="stylesheet" href="legal.css?v=36">
 </head>
 <body>
 <main>
-<a class="back" href="./">Back to Khelaghor</a>
+<a class="back" href="./">Back to SquadPlay</a>
 <h1>Delete your account</h1>
 <p>Last changed: 27 December 2026</p>
 <section><h2>What is deleted</h2><p>Your player name, picture, password, best scores, friends, friend requests and messages are removed at once and cannot be brought back. Scores and settings on your own device stay until you clear them in the game or uninstall it.</p></section>
@@ -20,7 +20,7 @@
 <section><h2>Forgot the password?</h2><p>Log out of the game, choose Log in, Forgot password, and use your rescue code to set a new one. Then come back here. If you have lost the code too, write your player name to the contact email on the app's store page.</p></section>
 
 </main>
-<script src="js/cloud-config.js?v=35"></script>
+<script src="js/cloud-config.js?v=36"></script>
 <script>
 const $ = id => document.getElementById(id), call = async (fn, a) => { const r = await fetch(CLOUD.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CLOUD.key }, body: JSON.stringify(a) }); if (!r.ok) throw 0; return r.json(); }; let sure = false;
 $('f').oninput = () => { sure = false; $('b').textContent = 'Delete my account'; };

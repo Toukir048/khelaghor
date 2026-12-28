@@ -1,4 +1,4 @@
-package io.github.toukir048.khelaghor;
+package io.github.toukir048.squadplay;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

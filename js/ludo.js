@@ -119,7 +119,7 @@ GAMES.push({
     const quit = (msg = '') => { const r = room; room = null; r?.close(); online = false; menu(msg); };
     const connect = code => {
       room?.close(); phase = 'wait'; card(el('strong', { textContent: code ? 'Joining ' + code : 'Opening room' }), btn('Cancel', () => quit()));
-      room = Room.open({ prefix: 'khelaghor-ludo-', code, max: 4, card: { name, who: 0 }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data,
+      room = Room.open({ prefix: 'squadplay-ludo-', code, max: 4, card: { name, who: 0 }, on: { ready() { if (room?.host) lobby(); }, fail(t) { room = null; quit(t); }, roster() { if (phase === 'wait' || phase === 'lobby') lobby(); }, data,
         left(id) { const i = online && s && phase === 'play' ? s.p.findIndex(p => p.id === id && !p.bot) : -1; if (i < 0) return; s.p[i].bot = true; s.p[i].id = -1; s.p[i].name = (s.p[i].name + ' bot').slice(0, 16); s.a++; const ev = s.ev; s.ev = null; if (s.p.every(p => p.bot || p.rank)) { s.ev = ev; } room.all({ t: 's', no, s: JSON.parse(JSON.stringify(s)) }); s.ev = ev; paint(); if (i === s.turn) run(); } } });
     };
     const lobby = () => {

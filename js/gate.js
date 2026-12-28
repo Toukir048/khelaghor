@@ -6,7 +6,7 @@ const Gate = {
   check() { if (!Cloud.on || Cloud.me || Gate.up || document.body.classList.contains('inplay')) return; Gate.show(); },
   show(first) {
     const { el, btn } = UI, box = el('div', { className: 'gate', role: 'dialog' }), card = el('div', { className: 'gcard' }), BACK = [...document.body.children].filter(e => !/^(SCRIPT|NOSCRIPT|STYLE)$/.test(e.tagName)); let tab = Store.get('club.owner', null) ? 'login' : 'join', said = el('p', { className: 'gsay' }); said.setAttribute('role', 'alert');
-    box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Log in to Khelaghor'); Club.close?.(); for (const e of BACK) e.inert = true;
+    box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Log in to SquadPlay'); Club.close?.(); for (const e of BACK) e.inert = true;
     const say = t => { said.textContent = t || ''; }, gone = () => { for (const e of BACK) e.inert = false; box.remove(); Gate.up = null; document.body.classList.remove('gated'); Gate.open(); };
     const field = (label, p, note) => { const i = el('input', p); return Object.assign(el('label', {}, el('span', { textContent: label }), i, ...(note ? [el('small', { textContent: note })] : [])), { input: i }); };
     const secret = (label, auto) => { const f = field(label, { type: 'password', id: 'g-pass', autocomplete: auto, maxLength: 60, required: true }, auto === 'new-password' ? '6 letters or more' : ''), eye = btn('Show', () => { const on = f.input.type === 'password'; f.input.type = on ? 'text' : 'password'; eye.textContent = on ? 'Hide' : 'Show'; }, 'geye'); return Object.assign(el('div', { className: 'gpass' }, f, eye), { input: f.input }); };
@@ -29,7 +29,7 @@ const Gate = {
       card.replaceChildren(el('h2', { textContent: `Welcome, ${r.name}!` }), ...(r.uid ? [el('div', { className: 'guid' }, el('span', { textContent: 'Your UID' }), id, copy, el('small', { textContent: 'Friends add you with this number. You always find it on the Me page.' }))] : []), ...(r.rescue ? [el('div', { className: 'guid gres' }, el('span', { textContent: 'Your rescue code' }), el('strong', { textContent: r.rescue }), el('small', { textContent: 'Write it down now. It is the only way back in if you forget your password.' }))] : []), btn(r.rescue ? 'I wrote it down, start' : 'Start playing', gone, 'gmain'));
       card.querySelector('h2').tabIndex = -1; card.querySelector('h2').focus();
     };
-    box.append(el('div', { className: 'gtop' }, el('img', { src: 'img/c-tdm.webp', alt: '', className: 'gl' }), el('img', { src: 'icon.png', alt: '', className: 'gicon' }), el('img', { src: 'img/c-hide.webp', alt: '', className: 'gr' }), el('h1', { innerHTML: 'Khelaghor <span lang="bn">খেলাঘর</span>' }), el('p', { textContent: '12 games, alone or with friends' })), card); document.body.append(box); document.body.classList.add('gated'); Gate.up = { done, say, pick }; if (first?.new) pick(); else { main(); if (first?.error) say(first.error); }
+    box.append(el('div', { className: 'gtop' }, el('img', { src: 'img/c-tdm.webp', alt: '', className: 'gl' }), el('img', { src: 'icon.png', alt: '', className: 'gicon' }), el('img', { src: 'img/c-hide.webp', alt: '', className: 'gr' }), el('h1', { innerHTML: 'SquadPlay' }), el('p', { textContent: '12 games, alone or with friends' })), card); document.body.append(box); document.body.classList.add('gated'); Gate.up = { done, say, pick }; if (first?.new) pick(); else { main(); if (first?.error) say(first.error); }
   }
 };
 // The 8-digit number of a player

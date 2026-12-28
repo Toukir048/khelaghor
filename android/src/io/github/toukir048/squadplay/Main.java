@@ -1,4 +1,4 @@
-package io.github.toukir048.khelaghor;
+package io.github.toukir048.squadplay;
 
 import android.Manifest;
 import android.app.Activity;
@@ -42,9 +42,9 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Shows the Khelaghor site full screen. Pictures, models and sounds come from the app itself; with no internet, everything does. */
+/** Shows the SquadPlay site full screen. Pictures, models and sounds come from the app itself; with no internet, everything does. */
 public class Main extends Activity {
-  static final String HOST = "toukir048.github.io", ROOT = "/khelaghor/", HOME = "https://" + HOST + ROOT;
+  static final String HOST = "toukir048.github.io", ROOT = "/squadplay/", HOME = "https://" + HOST + ROOT;
   static final int FILE = 1, MIC = 2;
   WebView web;
   ValueCallback<Uri[]> chooser;
@@ -77,7 +77,7 @@ public class Main extends Activity {
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(true);
     s.setTextZoom(100);
-    web.addJavascriptInterface(new Phone(), "KhelaPhone");
+    web.addJavascriptInterface(new Phone(), "SquadPhone");
     web.setWebViewClient(new Pages());
     web.setWebChromeClient(new Chrome());
     web.setDownloadListener(new DownloadListener() {
@@ -91,10 +91,10 @@ public class Main extends Activity {
     open();
   }
 
-  /** Back from the Google login in the browser: the page fetches the pass with KhelaPhone.login(), and only takes it when it asked for one. */
+  /** Back from the Google login in the browser: the page fetches the pass with SquadPhone.login(), and only takes it when it asked for one. */
   boolean signed(Intent i) {
     Uri u = i == null || !Intent.ACTION_VIEW.equals(i.getAction()) ? null : i.getData();
-    if (u == null || !"khelaghor".equals(u.getScheme()) || !u.isHierarchical()) return false;
+    if (u == null || !"squadplay".equals(u.getScheme()) || !u.isHierarchical()) return false;
     String t = u.getQueryParameter("t");
     if (t == null || !t.matches("[A-Za-z0-9._-]{20,4000}")) return false;
     synchronized (this) { login = t; }

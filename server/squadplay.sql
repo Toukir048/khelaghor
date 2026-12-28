@@ -1,4 +1,4 @@
--- Khelaghor: players, friends and leaderboards for a Supabase (Postgres) project.
+-- SquadPlay: players, friends and leaderboards for a Supabase (Postgres) project.
 -- Run the whole file once in the SQL editor. It can be run again: nothing is lost.
 -- The website only calls the kg_ functions below. The tables themselves are closed to everybody.
 create schema if not exists extensions;

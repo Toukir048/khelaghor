@@ -30,7 +30,7 @@ const Room = {
       }); l.on('close', () => drop(l)); l.on('error', () => drop(l));
     };
     const start = tries => {
-      const mine = Array.from({ length: 5 }, () => LET[Math.floor(Math.random() * LET.length)]).join(''), opt = { debug: 0, ...(window.KHELAGHOR_PEER || {}) }, p = peer = r.host ? new Peer(prefix + mine, opt) : new Peer(opt), old = () => closed || peer !== p;
+      const mine = Array.from({ length: 5 }, () => LET[Math.floor(Math.random() * LET.length)]).join(''), opt = { debug: 0, ...(window.SQUADPLAY_PEER || {}) }, p = peer = r.host ? new Peer(prefix + mine, opt) : new Peer(opt), old = () => closed || peer !== p;
       clearTimeout(limit); limit = setTimeout(() => { if (!r.ready) fail(r.host ? 'The room server did not answer. Try again.' : 'Could not reach that room. Try another network, such as Wi-Fi.'); }, r.host ? 15000 : 20000);
       p.on('disconnected', () => { if (!old() && !p.destroyed && r.host) setTimeout(() => { if (!old() && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
       p.on('error', e => { if (old() || r.ready) return; if (e.type === 'unavailable-id' && tries < 4) { p.destroy(); start(tries + 1); } else fail(e.type === 'peer-unavailable' ? 'No room with that code.' : 'Could not connect. Check your internet and try again.'); });

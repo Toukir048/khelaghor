@@ -1,4 +1,4 @@
-package io.github.toukir048.khelaghor;
+package io.github.toukir048.squadplay;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;

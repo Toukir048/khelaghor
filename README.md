@@ -1,6 +1,6 @@
-# Khelaghor (খেলাঘর)
+# SquadPlay
 
-Eleven browser games in plain HTML, CSS and JavaScript. No build step.
+Twelve browser games in plain HTML, CSS and JavaScript. No build step.
 
 - Highway Rush, a 3D car game with coins and a garage
 - Block Island, a big 3D island world of blocks to dig, build and fly over, with farm animals, birds, fish and command blocks; a survival mode with ghosts at night; three missions where a monster comes after some time to build; and rooms for up to 4 friends to build together
@@ -25,7 +25,7 @@ The player who creates a room hosts the match in their own browser. Others conne
 
 The rules are in `js/tdm-sim.js`, the 3D drawing in `js/tdm-view.js` ([three.js](https://threejs.org), MIT, in `js/vendor`) and the room, screen and controls in `js/tdm.js`. The yard and weapons are modelled in code, with photo-based surfaces from `js/surface.js`. `js/arena.js` turns the 3D games to landscape on an upright phone.
 
-To use your own PeerServer, set `window.KHELAGHOR_PEER = { host, port, path, secure }` before the game scripts.
+To use your own PeerServer, set `window.SQUADPLAY_PEER = { host, port, path, secure }` before the game scripts.
 
 ## Run
 
@@ -41,7 +41,7 @@ Create `js/your-game.js` that pushes an object to `GAMES` (see `js/xo.js`), then
 
 ## Android app
 
-`app/Khelaghor.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). A button on its first page looks for a newer app (`app/version.json`), downloads it and asks Android to install it. Its source is in `android/`.
+`app/SquadPlay.apk` opens this site full screen, keeps the pictures, models and sounds on the phone, and still works with no internet (except online rooms). A button on its first page looks for a newer app (`app/version.json`), downloads it and asks Android to install it. Its source is in `android/`.
 
 ## Credits
 
@@ -63,8 +63,8 @@ Graphics: the button at the bottom of the first page goes through Auto, Low, Med
 
 ## Block Island: gates, diamonds and the dragon
 
-Diamond ore lies below Y 12 and needs a copper hammer; three diamonds make the diamond hammer that digs obsidian. Water from the bucket turns lava into obsidian. Light the inside of an upright obsidian frame (at least 4 wide and 5 high, corners may be missing) to open the gate to Agun Jogot, where ember crystals grow. A diamond and an ember crystal make dragon eyes; four of them open the star gate in the old room under the island, whose place is shown in the pause menu. The rules follow the well-known block games; the dragon, places and pictures are made for Khelaghor. In a room, everybody goes through a gate together.
+Diamond ore lies below Y 12 and needs a copper hammer; three diamonds make the diamond hammer that digs obsidian. Water from the bucket turns lava into obsidian. Light the inside of an upright obsidian frame (at least 4 wide and 5 high, corners may be missing) to open the gate to Agun Jogot, where ember crystals grow. A diamond and an ember crystal make dragon eyes; four of them open the star gate in the old room under the island, whose place is shown in the pause menu. The rules follow the well-known block games; the dragon, places and pictures are made for SquadPlay. In a room, everybody goes through a gate together.
 
 ## Accounts, friends and leaderboards
 
-Run `server/khelaghor.sql` in a Supabase project and put its address and public key in `js/cloud-config.js`. Without them the site hides these buttons. Tables are closed; the site only calls the `kg_` functions. Passwords are stored as bcrypt hashes. Scores are sent by the player's own device, so a determined cheater can fake them.
+Run `server/squadplay.sql` in a Supabase project and put its address and public key in `js/cloud-config.js`. Without them the site hides these buttons. Tables are closed; the site only calls the `kg_` functions. Passwords are stored as bcrypt hashes. Scores are sent by the player's own device, so a determined cheater can fake them.
