@@ -7,7 +7,7 @@ const CATALOG = (() => {
     { id: 'hide', name: 'Hide and Seek', art: 'c-hide.webp', pads: true, files: [...battle, 'wardrobe', 'avatar', 'hide-maps', 'hide-sim', 'hide'], score: won('hide.stats') },
     { id: 'headball', name: 'Header Soccer', art: 'c-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },
     { id: 'ludo', name: 'Ludo', art: 'c-ludo.svg', files: ['people', 'ludo-rules', 'ludo-view', 'ludo'], score: won('ludo.stats') },
-    { id: 'lastcard', name: 'Last Card', art: 'c-lastcard.svg', files: ['people', 'lastcard-rules', 'lastcard-view', 'lastcard'], score: won('lastcard.stats') },
+    { id: 'lastcard', name: 'Last Card', art: 'c-lastcard.webp', files: ['people', 'lastcard-rules', 'lastcard-view', 'lastcard'], score: won('lastcard.stats') },
     { id: 'car', name: 'Highway Rush', art: 'c-car.svg', files: ['car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
     { id: 'snake', name: 'Mango Snake', art: 'c-snake.svg', files: ['snake'], score: best('snake.best') },
     { id: 'g2048', name: '2048', art: 'c-g2048.svg', files: ['2048'], score: best('2048.best') },
