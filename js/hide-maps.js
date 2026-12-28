@@ -75,7 +75,7 @@ const HideMaps = (() => {
   // Indoor maps. walls: x0, z0, x1, z1, then the doors in them as [where along the wall, width]. rooms: what stands along each wall of a room
   // (n, s, w, e) and in the middle (mid: kind, x, z, quarter turns). Things are set out in a row with even gaps, facing into the room, never in
   // front of a door. Every round shuffles the rows and leaves some places empty. lock: the room where seekers wait until the search begins.
-  const H = 3.1, DOOR = 2.25, TH = .22, LOCK = [-3, 10.5, 4, 17], GATE = [.5, 1.9];
+  const H = 3.1, DOOR = 2.25, TH = .22, SILL = 1, HEAD = 2.1, LOCK = [-3, 10.5, 4, 17], GATE = [.5, 1.9];
   // What stands in each kind of room. mid: kind, metres from the middle of the room, quarter turns; `far` ones are only set out in wide rooms.
   const grid = (kind, nx, nz, dx, dz, turn, ox = 0, oz = 0) => Array.from({ length: nx * nz }, (_, i) => [kind, ox + (i % nx - (nx - 1) / 2) * dx, oz + (Math.floor(i / nx) - (nz - 1) / 2) * dz, turn]);
   const R = {
@@ -96,61 +96,106 @@ const HideMaps = (() => {
     canteen: { n: ['vending', 'fridge', 'counter', 'gas', 'fridge2'], w: ['cooler', 'cask', 'veg'], e: ['potplant', 'tv', 'carton', 'basin'], s: ['bin2', 'fridge', 'veg2'], mid: [['ptable', -1.5, .3, 0], ['schair', -2.5, .3, 1], ['schair', -.5, .4, 3], ['ptable', 1.5, .5, 0], ['stool2', .7, .9, 0], ['stool2', 2.4, .5, 0], ['bucket', .1, 2, 0]] },
     gym: { n: ['ball', 'cone', 'locker'], w: ['locker', 'cone', 'ball', 'bench2'], s: ['drum', 'carton', 'cask', 'mop', 'rack'], e: ['bench2', 'cone', 'tv', 'carton'], mid: [['bench', 0, 0, 1], ['ball', -1.4, .8, 0], ['cone', 1.4, -1, 0], ['cone', 1.4, 1.2, 0], ['beanbag', -1.6, -1.2, 0]] },
     music: { n: ['piano', 'guitar', 'bust', 'clock'], w: ['guitar', 'mirror', 'shelf'], e: ['jukebox', 'candles', 'guitar'], s: ['sofa', 'lamp', 'trunk'], mid: [['stool2', -.9, -1.6, 0], ['schair', -1, .6, 0], ['schair', 0, .7, 0], ['schair', 1, .6, 0], ['rocking', 1.9, -.9, 3]] },
-    bedroom: { n: ['umbrella', 'mirror', 'basket'], w: ['drawers', 'lamp', 'suitcase', 'trunk'], s: ['typewriter', 'bed', 'lamp', 'clock'], e: ['tv', 'suitcase', 'locker', 'potplant'], mid: [['rocking', -.9, -.6, 1], ['teddy', .7, -.4, 0]] },
-    bedroom2: { n: ['potplant', 'locker'], w: ['suitcase', 'fan', 'drawers', 'mannequin'], s: ['lamp', 'bed', 'typewriter'], e: ['shelf', 'sofa', 'mirror'], mid: [['ptable', -.3, -.9, 0], ['kathchair', -1.3, -.9, 1], ['trunk', .2, .5, 0]] },
+    bedroom: { n: ['umbrella', 'mirror', 'basket'], w: ['drawers', 'lamp', 'suitcase', 'trunk'], s: ['typewriter', 'bed', 'lamp', 'clock'], e: ['tv', 'suitcase', 'locker', 'potplant'], mid: [['bed', .6, -.7, 1], ['rocking', -1.6, -.9, 1], ['teddy', -.6, .9, 0], ['suitcase', 2, .4, 1]] },
+    bedroom2: { n: ['potplant', 'locker'], w: ['suitcase', 'fan', 'drawers', 'mannequin'], s: ['lamp', 'bed', 'typewriter'], e: ['shelf', 'sofa', 'mirror'], mid: [['bed', 1.3, -.4, 1], ['ptable', -.6, -.9, 0], ['kathchair', -1.6, -.9, 1], ['trunk', 1.3, 1.2, 0]] },
     kitchen: { n: ['fridge', 'counter', 'gas', 'basin', 'fridge2'], w: ['rack', 'veg', 'cask', 'drum'], e: ['shelf', 'veg', 'bucket', 'fridge'], s: ['mop', 'bin2', 'carton', 'extinguisher'], mid: [['ptable', -.4, 0, 0], ['stool2', -1.4, 0, 0], ['veg', 1, -.1, 1], ['trolley', -.3, 1.8, 0]] },
     bar: { n: ['jukebox', 'cask', 'counter', 'cask2', 'vending', 'guitar'], w: ['cask', 'lamp', 'tv'], e: ['fridge', 'piano', 'potplant'], s: ['candles', 'umbrella'], mid: [['stool2', -1, -2, 0], ['stool2', 0, -2, 0], ['stool2', 1, -2, 0], ['ptable', -1.6, .6, 0], ['kathchair', -2.6, .6, 1], ['kathchair', -.6, .5, 3], ['ptable', 1.6, .9, 0], ['kathchair', .6, .9, 1], ['kathchair', 2.6, .8, 3]] },
     lounge: { n: ['sofa', 'lamp', 'bust', 'piano', 'mirror'], w: ['shelf', 'globe', 'candles'], e: ['jukebox', 'potplant', 'tv', 'clock'], s: ['fan', 'waiting', 'cooler'], mid: [['ptable', 0, 0, 0], ['beanbag', -1.4, 0, 0], ['beanbag', 1.5, .1, 0], ['rocking', 0, 1.7, 2]] },
     attic: { n: ['trunk', 'mirror', 'mannequin', 'suitcase', 'clock'], w: ['trunk', 'carton', 'rocking'], e: ['mannequin', 'cask', 'tv'], s: ['teddy', 'suitcase', 'bust', 'carton'], mid: [['mannequin', -.9, .3, 0], ['trunk', .6, .2, 1], ['candles', 1.6, -1, 0], ['teddy', -.3, 1.3, 1], ['rocking', -1.8, -1.3, 1]] },
     hall: { s: ['extinguisher', 'mirror'], n: ['bin2'] }, seek: { w: ['sofa', 'lamp'], e: ['sofa', 'potplant'], s: ['cooler', 'waiting', 'vending', 'tv'] }
   };
-  // Two long corridors with a row of rooms on each side of them and one between; short passages join them at both ends and in the middle.
-  const NZ = -7.6, A = [-7.6, -4], C = [4, 7.6], HX = 26, HZ = 17;
-  const plan = ({ north, middle, south, sideN, sideS, hall }) => {
-    const walls = [], rooms = [], doorsN = [], doorsS = [], up = [], down = [], room = (at, k) => { const r = R[k], cx = (at[0] + at[2]) / 2, cz = (at[1] + at[3]) / 2; rooms.push({ at, ...r, mid: (r.mid || []).map(([k2, x, z, t]) => [k2, cx + x, cz + z, t]) }); };
-    for (let i = 0; i < north.length; i++) { const [x0, k] = north[i], x1 = north[i + 1]?.[0] ?? HX, w = x1 - x0; room([x0, -HZ, x1, NZ], k); doorsN.push([x0 + w * (i % 2 ? .3 : .7), 1.6]); if (w > 9) doorsN.push([x0 + w * (i % 2 ? .8 : .2), 1.6]); if (i) walls.push([x0, -HZ, x0, NZ, ...(i % 2 ? [[-12.2 + i * .3, 1.5]] : [])]); }
-    for (let i = 0; i < south.length; i++) { const [x0, k] = south[i], x1 = south[i + 1]?.[0] ?? HX, w = x1 - x0; if (k === 'seek') { room([x0, C[1], x1, LOCK[1]], 'hall'); room(LOCK, 'seek'); doorsS.push([.5, 3.2]); walls.push([x0, C[1], x0, HZ, [9, 1.5]]); continue; } room([x0, C[1], x1, HZ], k); doorsS.push([x0 + w * (i % 2 ? .35 : .65), 1.6]); if (w > 9) doorsS.push([x0 + w * (i % 2 ? .82 : .18), 1.6]); if (i) walls.push([x0, C[1], x0, HZ, ...(south[i - 1][1] === 'seek' ? [[9, 1.5]] : i % 2 ? [[12.4, 1.5]] : [])]); }
-    walls.push([-HX, NZ, HX, NZ, ...doorsN], [-HX, C[1], HX, C[1], ...doorsS]);
-    for (const [x0, x1, k] of middle) { room([x0, A[1], x1, C[0]], k); const w = x1 - x0; up.push([x0, x1, x0 + w * .3]); down.push([x0, x1, x0 + w * .7]); walls.push([x0, A[1], x0, C[0], ...(middle.some(m => m[1] === x0) ? [[.4, 1.5]] : [])]); if (!middle.some(m => m[0] === x1)) walls.push([x1, A[1], x1, C[0]]); }
-    // neighbours share one long wall
-    for (const [list, z] of [[up, A[1]], [down, C[0]]]) for (const [x0, x1, c] of list) walls.push([x0, z, x1, z, [c, 1.6]]);
-    rooms.push({ at: [-HX, NZ, HX, A[1]], n: sideN, s: sideN.slice(2), w: ['potplant', 'bust'], e: ['clock', 'umbrella'] }, { at: [-HX, C[0], HX, C[1]], n: sideS, s: sideS.slice(1), w: ['mirror', 'extinguisher'], e: ['potplant', 'trunk'] }, { at: [middle.find(m => middle.every(q => q[0] !== m[1]) && m[1] < 10)[1], A[1], middle.find(m => middle.every(q => q[1] !== m[0]) && m[0] > -5)[0], C[0]], w: hall, e: hall.slice().reverse() }); return { walls, rooms };
+  // Every round draws its own building. Two long corridors run from end to end, with a row of rooms outside each and two blocks of rooms between;
+  // how deep and wide everything is, what each room is for, where the doors, arches, hatches and pillars are, all come from the seed.
+  const HX = 26, HZ = 17;
+  const plan = (m, seed) => {
+    const q = rng(seed ^ 0x5bd1e995), r1 = (a, b) => Math.round((a + (b - a) * q()) * 20) / 20, yes = p => q() < p, mix = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const o = Math.floor(q() * (i + 1)); [l[i], l[o]] = [l[o], l[i]]; } return l; };
+    const N1 = r1(-8.5, -7.1), N0 = r1(N1 + 3.1, N1 + 3.8), S0 = r1(3.5, 4.5), S1 = r1(S0 + 3.1, Math.min(S0 + 3.7, 8)), HW = r1(-3.3, -2.3), HE = r1(3.3, 4.4), W2 = r1(-22.8, -21), E2 = r1(21, 22.8), walls = [], rooms = [], pillars = [];
+    let bag = [], last = ''; const deal = l => { if (!bag.length) bag = mix(l); let i = bag.findIndex(k => k !== last); if (i < 0) i = 0; return last = bag.splice(i, 1)[0]; };
+    const room = (at, k, more) => { const r = R[k], [x0, z0, x1, z1] = at, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, flip = yes(.5) ? -1 : 1, o = { at, kind: k, ...r, ...more }; o.mid = (r.mid || []).map(([k2, x, z, t]) => [k2, cx + x * flip, cz + z, flip < 0 && t % 2 ? 4 - t : t]);
+      // big rooms are held up by pillars
+      if (HALLS.test(k) && x1 - x0 > 8 && z1 - z0 > 6.5 && yes(.75)) { const dx = (x1 - x0) * .27, dz = (z1 - z0) * .24, two = yes(.4); for (const a of [-1, 1]) for (const b of two ? [0] : [-1, 1]) pillars.push([Math.round((cx + a * dx) * 20) / 20, Math.round((cz + b * dz) * 20) / 20, .24]); }
+      rooms.push(o); return o; };
+    const cuts = (a, b, wide) => { const n = Math.max(1, Math.round((b - a) / wide)), l = Array.from({ length: n }, () => .8 + q() * .4), sum = l.reduce((x, y) => x + y, 0), out = [a]; let at = a; for (let i = 0; i < n - 1; i++) { at += l[i] / sum * (b - a); out.push(Math.round(at * 20) / 20); } return [...out, b]; };
+    const doorsN = [], doorsS = [];
+    // a row of rooms along an outer wall: far is the wall, near the corridor
+    const row = (a, b, far, near, doors) => {
+      const c = cuts(a, b, 8.8), n = c.length - 1, z0 = Math.min(far, near), z1 = Math.max(far, near), into = Math.sign(far - near);
+      for (let i = 0; i < n; i++) {
+        const x0 = c[i], x1 = c[i + 1], w = x1 - x0, split = w > 7.4 && yes(.38), k = deal(m.pool), d = x0 + w * r1(.22, .78);
+        if (split) { const back = r1(3.7, 4.3), z = far - into * back; room(into < 0 ? [x0, z, x1, z1] : [x0, z0, x1, z], k); room(into < 0 ? [x0, z0, x1, z] : [x0, z, x1, z1], m.small[Math.floor(q() * m.small.length)]); walls.push([x0, z, x1, z, [x0 + w * (d > x0 + w / 2 ? .25 : .75), 1.5]]); } else room([x0, z0, x1, z1], k);
+        doors.push([d, 1.6]); const o = d < x0 + w / 2 ? x1 - 1.7 : x0 + 1.7; if (w > 8 && yes(.6)) doors.push([o, 1.6]); else if (w > 6.5 && yes(.7)) doors.push([o, 1.7, 'hatch']);
+        if (i) { const z = near + into * r1(1.7, 2.6); walls.push([x0, z0, x0, z1, ...(yes(.6) ? [[z, 1.5]] : [])]); }
+      }
+    };
+    row(-HX, HX, -HZ, N1, doorsN); row(-HX, LOCK[0], HZ, S1, doorsS); row(LOCK[2], HX, HZ, S1, doorsS);
+    room([LOCK[0], S1, LOCK[2], LOCK[1]], 'hall'); room(LOCK, 'seek'); doorsS.push([.5, 3.2]); for (const x of [LOCK[0], LOCK[2]]) walls.push([x, S1, x, HZ, ...(LOCK[1] - S1 > 2.3 ? [[(S1 + LOCK[1]) / 2 + .05, 1.5]] : [])]);
+    walls.push([-HX, N1, HX, N1, ...doorsN], [-HX, S1, HX, S1, ...doorsS]);
+    // the two blocks in the middle
+    const up = [], down = []; for (const [a, b] of [[W2, HW], [HE, E2]]) {
+      const c = cuts(a, b, 8.6), n = c.length - 1, U = [], D = []; for (let i = 0; i < n; i++) { const x0 = c[i], x1 = c[i + 1], w = x1 - x0, l = yes(.5) ? .28 : .72; room([x0, N0, x1, S0], deal(m.pool)); U.push([x0 + w * l, 1.6]); D.push([x0 + w * (1 - l), 1.6]); if (w > 7) { if (yes(.4)) U.push([x0 + w * (1 - l), 1.7, 'hatch']); if (yes(.4)) D.push([x0 + w * l, 1.7, 'hatch']); } walls.push([x0, N0, x0, S0, ...(i ? [[r1(-1.4, 1), 1.5]] : [])]); }
+      walls.push([b, N0, b, S0], [a, N0, b, N0, ...U], [a, S0, b, S0, ...D]); up.push(...U); down.push(...D);
+    }
+    room([HW, N0, HE, S0], 'hall', { n: null, s: null, w: m.hall, e: m.hall.slice().reverse(), kind: 'lobby' });
+    for (const [a, b, s] of [[-HX, W2, 'w'], [E2, HX, 'e']]) room([a, N0, b, S0], 'hall', { n: null, s: null, [s]: mix(m.sideN).slice(0, 2), kind: 'passage' });
+    // arches across the corridors, away from every door, so that nobody sees from one end to the other
+    for (const [z0, z1, list, side] of [[N1, N0, [...doorsN, ...up], m.sideN], [S0, S1, [...doorsS, ...down], m.sideS]]) {
+      const at = [-HX]; for (const [a, b] of mix([[-20, -11], [-10, -4.6], [5.8, 11], [12, 20]]).slice(0, 2 + (yes(.5) ? 1 : 0))) for (let n = 0; n < 14; n++) { const x = r1(a, b); if (at.every(o => Math.abs(o - x) > 5) && list.every(([c, w]) => Math.abs(c - x) > w / 2 + .75) && walls.every(v => v[0] !== v[2] || Math.abs(v[0] - x) > .5 || Math.max(v[1], v[3]) < z0 - .1 || Math.min(v[1], v[3]) > z1 + .1)) { at.push(x); walls.push([x, z0, x, z1, [(z0 + z1) / 2, 2.1, 'arch']]); break; } }
+      at.sort((a, b) => a - b); at.push(HX); const l = mix(side); let t = 0; for (let i = 0; i < at.length - 1; i++) { const n = Math.max(2, Math.round((at[i + 1] - at[i]) / 4)), take = () => Array.from({ length: n }, () => l[t++ % l.length]); room([at[i], z0, at[i + 1], z1], 'hall', { n: take(), s: take(), kind: 'corridor' }); }
+    }
+    return { walls, rooms, pillars };
   };
+  const HALLS = /^(lounge|canteen|gym|wait|library|bar|ward)$/;
   const MAPS = [
     { id: 'hospital', name: 'Night hospital', HX, HZ, start: [.5, 0], look: { low: '#3f7f96', high: '#d7e6e4', floor: '#4b5864', trim: '#24475a', lamp: '#cfeadf' },
-      ...plan({ north: [[-26, 'ward'], [-17.5, 'nurse'], [-10, 'store'], [-2, 'surgery'], [7, 'ward'], [16, 'morgue']], middle: [[-22, -12.5, 'surgery'], [-12.5, -2.5, 'ward'], [3.5, 13, 'office'], [13, 22, 'store']], south: [[-26, 'wait'], [-13.5, 'laundry'], [-3, 'seek'], [4, 'ward'], [13.5, 'morgue']], sideN: ['waiting', 'drip', 'trolley', 'wheelchair', 'bin2', 'stretcher', 'cooler', 'waiting2', 'monitor', 'skeleton'], sideS: ['waiting', 'potplant', 'stretcher', 'extinguisher', 'wheelchair', 'trolley', 'bin2', 'mannequin'], hall: ['waiting', 'potplant', 'drip'] }) },
+      pool: ['ward', 'nurse', 'surgery', 'morgue', 'wait', 'office', 'ward', 'store', 'laundry'], small: ['store', 'laundry', 'morgue', 'nurse'], sideN: ['waiting', 'drip', 'trolley', 'wheelchair', 'bin2', 'stretcher', 'cooler', 'waiting2', 'monitor', 'skeleton'], sideS: ['waiting', 'potplant', 'stretcher', 'extinguisher', 'wheelchair', 'trolley', 'bin2', 'mannequin'], hall: ['waiting', 'potplant', 'drip'] },
     { id: 'school', name: 'Old school', HX, HZ, start: [.5, 0], look: { low: '#4f7a55', high: '#e2d6ba', floor: '#54483c', trim: '#4a3122', lamp: '#ffe6bd' },
-      ...plan({ north: [[-26, 'klass'], [-17, 'klass2'], [-8, 'klass'], [1, 'library'], [10, 'klass2'], [18.5, 'art']], middle: [[-22, -12.5, 'klass'], [-12.5, -2.5, 'lab'], [3.5, 13, 'klass2'], [13, 22, 'klass']], south: [[-26, 'canteen'], [-12.5, 'music'], [-3, 'seek'], [4, 'office'], [13, 'gym']], sideN: ['locker', 'locker2', 'bin2', 'waiting', 'bust', 'locker', 'umbrella', 'bag', 'locker2', 'schair', 'blackboard', 'fan'], sideS: ['locker', 'extinguisher', 'schair', 'waiting', 'potplant', 'locker2', 'skeleton', 'bag', 'bust'], hall: ['locker', 'cooler', 'schair'] }) },
+      pool: ['klass', 'klass2', 'library', 'art', 'canteen', 'music', 'lab', 'gym', 'klass', 'office'], small: ['store', 'office', 'art', 'music'], sideN: ['locker', 'locker2', 'bin2', 'waiting', 'bust', 'locker', 'umbrella', 'bag', 'schair', 'blackboard', 'fan'], sideS: ['locker', 'extinguisher', 'schair', 'waiting', 'potplant', 'locker2', 'skeleton', 'bag', 'bust'], hall: ['locker', 'cooler', 'schair'] },
     { id: 'hotel', name: 'City hotel', HX, HZ, start: [.5, 0], look: { low: '#2f5560', high: '#d9c7a0', floor: '#4c423c', trim: '#2b2119', lamp: '#ffcf8f' },
-      ...plan({ north: [[-26, 'kitchen'], [-16, 'laundry'], [-8.5, 'bar'], [3, 'lounge'], [13, 'office'], [20, 'bedroom2']], middle: [[-22, -12.5, 'bedroom2'], [-12.5, -2.5, 'lounge'], [3.5, 13, 'music'], [13, 22, 'attic']], south: [[-26, 'bedroom'], [-18, 'bedroom2'], [-10.5, 'bedroom'], [-3, 'seek'], [4, 'bedroom2'], [12, 'bedroom'], [19.5, 'attic']], sideN: ['sofa', 'lamp', 'suitcase', 'potplant', 'candles', 'waiting', 'trolley', 'mirror', 'bust', 'trunk'], sideS: ['suitcase', 'potplant', 'extinguisher', 'trolley', 'candles', 'mannequin', 'lamp', 'bust', 'rocking'], hall: ['sofa', 'candles', 'mirror'] }) }
+      pool: ['bedroom', 'lounge', 'kitchen', 'bedroom2', 'bar', 'office', 'music', 'bedroom', 'attic', 'laundry'], small: ['laundry', 'attic', 'bedroom2', 'store'], sideN: ['sofa', 'lamp', 'suitcase', 'potplant', 'candles', 'waiting', 'trolley', 'mirror', 'bust', 'trunk'], sideS: ['suitcase', 'potplant', 'extinguisher', 'trolley', 'candles', 'mannequin', 'lamp', 'bust', 'rocking'], hall: ['sofa', 'candles', 'mirror'] }
   ];
   const BIG = ['bed', 'desk', 'counter', 'bench', 'stretcher', 'piano'], kindOf = k => KINDS[k] ? k : k.replace(/2$/, '');             // big ones are part of the rooms, nobody can turn into them
   function build(index, seed) {
-    const m = MAPS[index] || MAPS[0], rand = rng(seed), boxes = [], things = [], add = (k, x0, z0, x1, z1, y0, y1, more = {}) => { boxes.push({ k, x0, z0, x1, z1, y0, y1, style: k, ...more }); }, L = m.lock || LOCK, [gx, gw] = GATE;
-    const walls = [...m.walls, [L[0], L[1], L[2], L[1], [gx, gw]]];
+    const m0 = MAPS[index] || MAPS[0], m = { ...m0, ...plan(m0, seed) }, rand = rng(seed), boxes = [], things = [], spots = [], add = (k, x0, z0, x1, z1, y0, y1, more = {}) => { boxes.push({ k, x0, z0, x1, z1, y0, y1, style: k, ...more }); }, L = m.lock || LOCK, [gx, gw] = GATE;
+    const walls = [...m.walls, [L[0], L[1], L[2], L[1], [gx, gw, 'gate']]];
     for (const [x0, z0, x1, z1, ...doors] of walls) {
       const flat = z0 === z1, a0 = flat ? x0 : z0, a1 = flat ? x1 : z1, at = flat ? z0 : x0, seg = (k, a, b, y0, y1) => flat ? add(k, a, at - TH / 2, b, at + TH / 2, y0, y1) : add(k, at - TH / 2, a, at + TH / 2, b, y0, y1); let a = flat ? a0 : a0 + (a0 > -m.HZ ? TH / 2 : 0); const end = flat ? a1 : a1 - (a1 < m.HZ ? TH / 2 : 0);
-      for (const [c, w] of [...doors].sort((p, q) => p[0] - q[0])) { seg('wall', a, c - w / 2, 0, H); seg('lintel', c - w / 2, c + w / 2, DOOR, H); a = c + w / 2; } seg('wall', a, end, 0, H);
+      for (const [c, w, how] of [...doors].sort((p, q) => p[0] - q[0])) { seg('wall', a, c - w / 2, 0, H); if (how === 'hatch') seg('sill', c - w / 2, c + w / 2, 0, SILL); seg('lintel', c - w / 2, c + w / 2, how === 'hatch' ? HEAD : DOOR, H); a = c + w / 2; } seg('wall', a, end, 0, H);
     }
     add('gate', gx - gw / 2, L[1] - .05, gx + gw / 2, L[1] + .05, 0, DOOR);
     for (const s of [-1, 1]) { const X = m.HX, Z = m.HZ; add('edge', s > 0 ? X : -X - 1, -Z - 1, s > 0 ? X + 1 : -X, Z + 1, 0, H); add('edge', -X, s > 0 ? Z : -Z - 1, X, s > 0 ? Z + 1 : -Z, 0, H); }
-    const stand = (kind, x, z, turn, safe) => { kind = kindOf(kind); const [, w, d, h] = KINDS[kind], a = (turn % 2 ? d : w) / 2, b = (turn % 2 ? w : d) / 2; if (safe && things.some(t => { const [, tw, td] = KINDS[t.kind], q = Math.round(t.yaw / (Math.PI / 2)) % 2; return Math.abs(t.x - x) < a + (q ? td : tw) / 2 + .04 && Math.abs(t.z - z) < b + (q ? tw : td) / 2 + .04; })) return; things.push({ kind, x, z, yaw: turn * Math.PI / 2 }); add('thing', x - a, z - b, x + a, z + b, 0, h, { style: '', thing: things.length - 1 }); };
+    for (const [x, z, r] of m.pillars) add('pillar', x - r, z - r, x + r, z + r, 0, H);
+    const stand = (kind, x, z, turn, safe) => { kind = kindOf(kind); const [, w, d, h] = KINDS[kind], a = (turn % 2 ? d : w) / 2, b = (turn % 2 ? w : d) / 2; if (safe && things.some(t => { const [, tw, td] = KINDS[t.kind], q = Math.round(t.yaw / (Math.PI / 2)) % 2; return Math.abs(t.x - x) < a + (q ? td : tw) / 2 + .04 && Math.abs(t.z - z) < b + (q ? tw : td) / 2 + .04; })) return; if (safe && m.pillars.some(([px, pz, r]) => Math.abs(px - x) < a + r + .08 && Math.abs(pz - z) < b + r + .08)) return; things.push({ kind, x, z, yaw: turn * Math.PI / 2 }); spots.push([x - a, z - b, x + a, z + b, h]); };
     const doorsOn = (flat, at, a, b) => { const o = []; for (const [x0, z0, x1, z1, ...ds] of walls) if ((z0 === z1) === flat && Math.abs((flat ? z0 : x0) - at) < .3) for (const [c, w] of ds) if (c > a - 1 && c < b + 1) o.push([c - w / 2 - .55, c + w / 2 + .55]); // a wall that ends here from the other side needs no gap
       return o; };
     for (const r of m.rooms) {
-      const [x0, z0, x1, z1] = r.at; for (const t of r.mid || []) if (rand() < .92) stand(...t, true);
+      const [x0, z0, x1, z1] = r.at; for (const t of r.mid || []) if (rand() < .95) {
+        // only what fits into this room and leaves the way in free
+        const [, w, d] = KINDS[kindOf(t[0])], a = (t[3] % 2 ? d : w) / 2, b = (t[3] % 2 ? w : d) / 2, [, x, z] = t; if (x - a < x0 + .85 || x + a > x1 - .85 || z - b < z0 + .75 || z + b > z1 - .75) continue;
+        if (walls.some(([wx0, wz0, wx1, wz1, ...ds]) => ds.some(([c, dw, how]) => { if (how === 'hatch') return false; const flat = wz0 === wz1, px = flat ? c : wx0, pz = flat ? wz0 : c, rx = flat ? dw / 2 + .1 : 1.35, rz = flat ? 1.35 : dw / 2 + .1; return Math.abs(px - x) < rx + a && Math.abs(pz - z) < rz + b; }))) continue; stand(...t, true);
+      }
       for (const side of ['n', 's', 'w', 'e']) {
-        const all = r[side]; if (!all) continue; const flat = side === 'n' || side === 's', a = (flat ? x0 : z0) + TH / 2 + (flat ? .12 : 1.05), b = (flat ? x1 : z1) - TH / 2 - (flat ? .12 : 1.05), at = side === 'n' ? z0 : side === 's' ? z1 : side === 'w' ? x0 : x1, cuts = doorsOn(flat, at, a, b).sort((p, q) => p[0] - q[0]), free = []; let from = a; for (const [p, q] of cuts) { if (p - from > .35) free.push([from, p]); from = Math.max(from, q); } if (b - from > .35) free.push([from, b]);
+        const all = r[side]; if (!all) continue; const flat = side === 'n' || side === 's', a = (flat ? x0 : z0) + TH / 2 + (flat ? .12 : 1.05), b = (flat ? x1 : z1) - TH / 2 - (flat ? .12 : 1.05), at = side === 'n' ? z0 : side === 's' ? z1 : side === 'w' ? x0 : x1, open = r.kind === 'corridor' && flat ? m.rooms.filter(o => (o.kind === 'lobby' || o.kind === 'passage') && (Math.abs(o.at[1] - at) < .1 || Math.abs(o.at[3] - at) < .1)).map(o => [o.at[0] - .2, o.at[2] + .2]).filter(([p, q]) => p < b && q > a) : [], cuts = [...doorsOn(flat, at, a, b), ...open].sort((p, q) => p[0] - q[0]), free = []; let from = a; for (const [p, q] of cuts) { if (p - from > .35) free.push([from, p]); from = Math.max(from, q); } if (b - from > .35) free.push([from, b]);
         const row = all.filter(() => rand() < .9).map(kindOf); for (let n = 0; n < 6; n++) { for (let i = row.length - 1; i > 0; i--) { const o = Math.floor(rand() * (i + 1)); [row[i], row[o]] = [row[o], row[i]]; } if (row.every((k, i) => k !== row[i + 1])) break; }
         // share the things out over the free parts of the wall, then space each part evenly
         const parts = free.map(f => ({ f, room: f[1] - f[0], l: [] })); for (const k of row) { const w = KINDS[k][1] + .16, p = parts.filter(p => p.room >= w).sort((p, q) => q.room / (q.f[1] - q.f[0]) - p.room / (p.f[1] - p.f[0]))[0]; if (p) { p.l.push(k); p.room -= w; } }
         for (const { f, room, l } of parts) { const gap = Math.min(1.5, room / (l.length + 1)) + .16; let u = f[0] + (f[1] - f[0] - l.reduce((s, k) => s + KINDS[k][1], 0) - gap * (l.length - 1)) / 2; for (const k of l) { const w = KINDS[k][1], d = KINDS[k][2], c = u + w / 2, off = TH / 2 + .05 + d / 2; u += w + gap; if (side === 'n') stand(k, c, at + off, 0, true); else if (side === 's') stand(k, c, at - off, 2, true); else if (side === 'w') stand(k, at + off, c, 1, true); else stand(k, at - off, c, 3, true); } }
       }
     }
-    const map = { ...m, lock: L, gate: true, index, seed, boxes, things, kinds: [...new Set(things.map(t => t.kind))].filter(k => !BIG.includes(k)).sort() };
+    // walk through the whole building; whatever cuts off a part of it is taken away again
+    { const G = 2, W = m.HX * 2 * G, D = m.HZ * 2 * G, need = .42, count = new Int16Array(W * D), over = ([x0, z0, x1, z1], n) => { for (let j = Math.max(0, Math.floor((z0 - need + m.HZ) * G)); j < D && (j + .5) / G - m.HZ < z1 + need; j++) for (let i = Math.max(0, Math.floor((x0 - need + m.HX) * G)); i < W && (i + .5) / G - m.HX < x1 + need; i++) if ((i + .5) / G - m.HX > x0 - need && (j + .5) / G - m.HZ > z0 - need) count[i + j * W] += n; };
+      for (const b of boxes) if (b.k !== 'gate' && b.y0 < 1.8) over([b.x0, b.z0, b.x1, b.z1], 1); for (const q of spots) over(q, 1);
+      for (let turn = 0; turn < 60; turn++) {
+        const mark = new Uint8Array(W * D), fill = (c0, v) => { const l = [c0]; mark[c0] = v; for (let n = 0; n < l.length; n++) { const c = l[n], x = c % W; for (const e of [x < W - 1 ? c + 1 : c, x ? c - 1 : c, c + W, c - W]) if (e >= 0 && e < W * D && !mark[e] && !count[e]) { mark[e] = v; l.push(e); } } return l; };
+        fill(Math.floor((m.start[0] + m.HX) * G) + W * Math.floor((m.start[1] + m.HZ) * G), 1); let cut = null; for (let c = 0; c < W * D && !cut; c++) if (!count[c] && !mark[c]) { const l = fill(c, 2); if (l.length > 5) cut = l; } if (!cut) break;
+        // the thing with free floor on both sides of it, or else the one nearest to the door
+        const inCut = new Uint8Array(W * D); for (const c of cut) inCut[c] = 1; let best = -1, most = -1; spots.forEach(([x0, z0, x1, z1], n) => { let a = 0, b = 0; const g = need + .55; for (let j = Math.max(0, Math.floor((z0 - g + m.HZ) * G)); j < D && (j + .5) / G - m.HZ < z1 + g; j++) for (let i = Math.max(0, Math.floor((x0 - g + m.HX) * G)); i < W && (i + .5) / G - m.HX < x1 + g; i++) { const c = i + j * W; if (inCut[c]) a++; else if (mark[c] === 1) b++; } const v = a && b ? 100 + Math.min(a, b) : a; if (v > most && v > 0) { most = v; best = n; } });
+        if (best < 0) break; over(spots[best], -1); spots.splice(best, 1); things.splice(best, 1);
+      }
+      spots.forEach(([x0, z0, x1, z1, h], n) => add('thing', x0, z0, x1, z1, 0, h, { style: '', thing: n })); }
+    const map = { ...m, walls, lock: L, gate: true, index, seed, boxes, things, kinds: [...new Set(things.map(t => t.kind))].filter(k => !BIG.includes(k)).sort() };
     // the door of the waiting room goes away when the search begins
     map.open = () => { if (!map.gate) return false; map.gate = false; for (let n = boxes.length - 1; n >= 0; n--) if (boxes[n].k === 'gate') boxes.splice(n, 1); return true; }; return map;
   }
-  return { MAPS, KINDS, LOCK, GATE, build, rng };
+  return { MAPS, KINDS, LOCK, GATE, H, DOOR, SILL, HEAD, TH, build, rng };
 })();
 if (typeof module !== 'undefined') module.exports = HideMaps;
