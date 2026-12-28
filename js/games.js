@@ -2,7 +2,7 @@
 const CATALOG = (() => {
   const people = ['surface', 'people', 'icons', 'guns'], battle = [...people, 'gyro', 'tdm-sim', 'land', 'tdm-view'], won = k => () => `${Store.get(k, {}).w || 0} won`, best = k => () => `Best ${Store.get(k, 0)}`;
   return [
-    { id: 'tdm', name: 'Fire Circle', art: 'c-tdm.webp', pads: true, files: [...battle, 'tdm'], score: () => `${Store.get('tdm.stats', {}).k || 0} kills` },
+    { id: 'tdm', name: 'Fire Circle', art: 'c-tdm.webp', pads: true, files: [...battle, 'engine', 'tdm'], score: () => `${Store.get('tdm.stats', {}).k || 0} kills` },
     { id: 'cubes', name: 'Block Island', art: 'c-cubes.webp', pads: true, files: [...people, 'cubes-world', 'cubes-life', 'cubes-dragon', 'cubes-orders', 'blockman', 'cubes-view', 'cubes'], score: () => `${Store.get('cubes.stats', {}).b || 0} built` },
     { id: 'hide', name: 'Hide and Seek', art: 'c-hide.webp', pads: true, files: [...battle, 'wardrobe', 'avatar', 'hide-maps', 'hide-sim', 'hide'], score: won('hide.stats') },
     { id: 'headball', name: 'Header Soccer', art: 'c-headball.webp', pads: true, files: ['surface', 'people', 'headball'], score: won('head.stats') },

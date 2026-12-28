@@ -3,7 +3,7 @@
 const TDM = (() => {
   let HX = 30, HZ = 20;                                      // half the size of the current map
   const RAD0 = .4, TALL = 1.8, LOW = 1.25, FLAT = .5, GOAL = 40, LENGTH = 360, TEAM = 4, SOLO = 20;
-  const MODES = ['Team battle', 'Free for all', 'Battle royale'], MAPS = ['Container yard', 'Old town', 'Green village', 'Golden Island (full map)'];   // the safe circle of a battle royale: metres from the middle at a given time
+  const MODES = ['Team battle'], MAPS = ['Container yard', 'Old town', 'Green village'];   // the safe circle of a battle royale: metres from the middle at a given time
   const zone = t => HX > 90 ? Math.max(3, Math.hypot(HX, HZ) + 1 - Math.max(0, t - 45) * .56) : Math.max(3, Math.hypot(HX, HZ) + 1 - Math.max(0, t - 18) * (HX > 40 ? .44 : .34));
   const GUNS = [
     { name: 'Rifle', dmg: 24, wait: .1, mag: 30, load: 2, spread: .016, kick: .011, n: 1, zoom: 48, auto: true },

@@ -1,11 +1,11 @@
-// Draws the match with three.js. Every model and texture is made in code, so there is nothing to download.
+// Poses the soldiers and draws the match: with the C++ engine when cpp is set (Fire Circle), otherwise with three.js.
 // world(kit): draws another map in place of the container yard.
-function createTDMView(world) {
+function createTDMView(world, cpp) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), phone = matchMedia('(pointer:coarse)').matches;
-  const renderer = new T.WebGLRenderer({ antialias: !Quality.fast, powerPreference: 'high-performance' });
+  const renderer = cpp ? { domElement: Engine.canvas, shadowMap: {}, info: { reset() {}, render: { calls: 0, triangles: 0 } }, setPixelRatio(k) { this.k = k; }, setSize(w, h) { Engine.size(Math.max(1, Math.round(w * this.k)), Math.max(1, Math.round(h * this.k))); }, render() {}, clearDepth() {}, dispose() {} } : new T.WebGLRenderer({ antialias: !Quality.fast, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05 * Store.get('bright', 100) / 100; renderer.shadowMap.enabled = true; renderer.shadowMap.type = Quality.low ? T.BasicShadowMap : Quality.fast ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
-  const fast = Quality.fast, low = Quality.low; let ratio = low ? Math.min(devicePixelRatio, .85) : fast ? Math.min(devicePixelRatio, 1.1) : Math.min(devicePixelRatio, 2);
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, !world && TDM.shown === 3 ? 420 : 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); Surfaces.sky(renderer, scene); if (Quality.low && !world && TDM.shown === 3) { camera.far = 125; camera.updateProjectionMatrix(); scene.fog.near = 34; scene.fog.far = 112; scene.children.find(o => o.renderOrder === -1).scale.multiplyScalar(.5); }
+  const fast = Quality.fast, low = Quality.low; let ratio = cpp ? Math.min(devicePixelRatio, low ? 1 : fast ? 1.25 : 2) : low ? Math.min(devicePixelRatio, .85) : fast ? Math.min(devicePixelRatio, 1.1) : Math.min(devicePixelRatio, 2);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, .05, !world && TDM.shown === 3 ? 420 : 260); scene.fog = new T.Fog('#d9dcdc', 40, 210); scene.add(camera); if (!cpp) Surfaces.sky(renderer, scene); if (Quality.low && !cpp && !world && TDM.shown === 3) { camera.far = 125; camera.updateProjectionMatrix(); scene.fog.near = 34; scene.fog.far = 112; scene.children.find(o => o.renderOrder === -1).scale.multiplyScalar(.5); }
   scene.add(new T.HemisphereLight('#dfe9ff', '#8a7862', .12));
   const sun = new T.DirectionalLight('#ffe2bd', 4.3); sun.position.set(-26, 38, 22); sun.castShadow = true; sun.shadow.mapSize.setScalar(fast ? 1024 : phone ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 34, bottom: -34, near: 5, far: 110 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5; scene.add(sun);
@@ -26,13 +26,13 @@ function createTDMView(world) {
       const shade = top ? 1 : p.getY(i) < y0 + .01 ? (y0 ? .8 : .58) : 1; c.setXYZ(i, c.getX(i) * shade, c.getY(i) * shade, c.getZ(i) * shade);
     } return g;
   };
-    const paint = Surfaces.mat('worn', { bump: .6 }), metal = Surfaces.mat('worn', { metalness: .55, roughness: .85, bump: .5, envMapIntensity: .9 });
+    const paint = cpp ? new T.MeshBasicMaterial() : Surfaces.mat('worn', { bump: .6 }), metal = cpp ? paint : Surfaces.mat('worn', { metalness: .55, roughness: .85, bump: .5, envMapIntensity: .9 });
   const put = (geo, mat, cast = true) => { const m = new T.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
 
   const unit = new T.BoxGeometry(1, 1, 1), sized = {};
   // a plain box whose surface keeps its real-world scale
   const rect = (w, h, d) => sized[[w, h, d]] ||= (() => { const g = new T.BoxGeometry(w, h, d), n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) { const sx = Math.abs(n.getX(i)) > .5, sy = Math.abs(n.getY(i)) > .5; u.setXY(i, u.getX(i) * (sx ? d : w) / 1.7 + w, u.getY(i) * (sy ? d : h) / 1.7 + h); } return g; })();
-  const kit = { T, V, scene, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }, village = !world && TDM.shown > 1; if (world) world(kit); else if (village) Land.village(kit); else {
+  const kit = { T, V, scene, sun, renderer, piece, merge, block, put, paint, metal, texture, rnd, unit, rect, chamfer }, village = !world && TDM.shown > 1; if (cpp); else if (world) world(kit); else if (village) Land.village(kit); else {
   /* ---- the yard ---- */
   const town = TDM.shown === 1, lists = { house: [], box: [], crate: [], wall: [], bits: [], drum: [] }, TINT = ['#a8402e', '#2c5f92', '#b9762a', '#3a7463', '#8a929a', '#7e3340'];
   const bar = (x, y, z, w, h, d, col, list = lists.bits) => list.push(piece(rect(w, h, d), col, x, y, z));
@@ -65,8 +65,8 @@ function createTDMView(world) {
   if (!town) for (const s of [-1, 1]) { const c = s < 0 ? '#3f7fc4' : '#d9782b'; mark(s * 25.9, 0, .16, 38, c); for (let z = -18; z <= 18; z += 2) mark(s * 28, z, 2.2, .1, c); } if (!town) for (let x = -20; x <= 20; x += 2.4) { mark(x, 10.6, 1.3, .12, '#d9b23a'); mark(-x, -10.6, 1.3, .12, '#d9b23a'); }
   if (marks.length) put(merge(marks), paint, false);
   }
-  if (!world && !village) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26, w = 9 + rnd() * 12, d = 9 + rnd() * 9, X = Math.cos(a) * r, Z = Math.sin(a) * r; far.push(piece(rect(d, h, w), ['#9c958c', '#a89f93', '#8b8a88'][i % 3], X, h / 2, Z, 0, -a)); for (let f = 1; f < h / 3.2; f++) far.push(piece(unit, '#4f5a63', X - Math.cos(a) * d * .5, f * 3.2, Z - Math.sin(a) * d * .5, 0, -a, 0, .12, 1.5, w * .86)); } put(merge(far), paint, false); }
-  if (!world) Land.slice(scene, 34); renderer.shadowMap.needsUpdate = true;
+  if (!world && !cpp && !village) { const far = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd() * .1, r = 85 + rnd() * 45, h = 8 + rnd() * 26, w = 9 + rnd() * 12, d = 9 + rnd() * 9, X = Math.cos(a) * r, Z = Math.sin(a) * r; far.push(piece(rect(d, h, w), ['#9c958c', '#a89f93', '#8b8a88'][i % 3], X, h / 2, Z, 0, -a)); for (let f = 1; f < h / 3.2; f++) far.push(piece(unit, '#4f5a63', X - Math.cos(a) * d * .5, f * 3.2, Z - Math.sin(a) * d * .5, 0, -a, 0, .12, 1.5, w * .86)); } put(merge(far), paint, false); }
+  if (!world && !cpp) Land.slice(scene, 34); renderer.shadowMap.needsUpdate = true;
 
   /* ---- weapons: -z is the muzzle ---- */
 
@@ -158,16 +158,16 @@ function createTDMView(world) {
   const trail = Array.from({ length: 48 }, () => { const m = new T.Mesh(beam, add); m.visible = false; scene.add(m); return m; }); let ti = 0;
   const N = 260, pp = new Float32Array(N * 3).fill(-50), pc = new Float32Array(N * 3), pv = Array.from({ length: N }, () => ({ v: V(0, 0, 0), t: 0 })), pg = new T.BufferGeometry(); let pi = 0;
   pg.setAttribute('position', new T.BufferAttribute(pp, 3)); pg.setAttribute('color', new T.BufferAttribute(pc, 3)); const dots = new T.Points(pg, new T.PointsMaterial({ size: .07, vertexColors: true, transparent: true, map: blob, alphaTest: .02 })); dots.material.map = texture(32, 32, x => { x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 14, 0, 7); x.fill(); }); dots.frustumCulled = false; scene.add(dots);
-  const spray = (at, n, col, power, up = 1) => { const c = lin(col); for (let i = 0; i < n; i++) { const k = pi = (pi + 1) % N; at.toArray(pp, k * 3); c.toArray(pc, k * 3); pv[k].t = .25 + Math.random() * .35; pv[k].v.set((Math.random() - .5) * power, Math.random() * power * up, (Math.random() - .5) * power); } };
+  const plain = {}, spray = (at, n, col, power, up = 1) => { if (cpp) { const c = plain[col] ||= new T.Color().setStyle(col, T.LinearSRGBColorSpace); Engine.spray(at, n, c, power, up); return; } const c = lin(col); for (let i = 0; i < n; i++) { const k = pi = (pi + 1) % N; at.toArray(pp, k * 3); c.toArray(pc, k * 3); pv[k].t = .25 + Math.random() * .35; pv[k].v.set((Math.random() - .5) * power, Math.random() * power * up, (Math.random() - .5) * power); } };
   const holeMap = texture(32, 32, x => { const g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, 'rgba(10,8,6,.95)'); g.addColorStop(.4, 'rgba(20,16,12,.8)'); g.addColorStop(1, 'rgba(30,24,20,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }), holeMat = new T.MeshBasicMaterial({ map: holeMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const holes = Array.from({ length: 60 }, () => { const m = new T.Mesh(new T.PlaneGeometry(.13, .13), holeMat); m.visible = false; scene.add(m); return m; }); let hi = 0;
   const face = p => { for (const b of TDM.BOXES) { if (p.x < b.x0 - .03 || p.x > b.x1 + .03 || p.y > b.y1 + .03 || p.z < b.z0 - .03 || p.z > b.z1 + .03) continue; for (const [v, n] of [[p.x - b.x0, [-1, 0, 0]], [p.x - b.x1, [1, 0, 0]], [p.y - b.y1, [0, 1, 0]], [p.z - b.z0, [0, 0, -1]], [p.z - b.z1, [0, 0, 1]]]) if (Math.abs(v) < .03) return V(...n); } return p.y < .04 ? V(0, 1, 0) : null; };
   const fire = (id, gun, ends, fast) => {
     const q = men.get(id); if (!q) return; q.kick = 1; q.flash = .045; q.hot = 1.3; q.m.flash.material.rotation = Math.random() * 6; q.m.flash.scale.setScalar(gun === 2 || gun === 3 ? .62 : .4);
-    for (let i = 0; i < ends.length; i += 3) { const e = V(ends[i], ends[i + 1], ends[i + 2]), m = trail[ti = (ti + 1) % trail.length], n = face(e), from = q.root.visible ? q.muzzle.clone() : fast || q.muzzle.clone(); m.userData = { a: from, b: e, t: 0, l: from.distanceTo(e) }; m.visible = true; live.includes(m) || live.push(m); if (n) { spray(e.clone().addScaledVector(n, .04), ends.length > 3 ? 2 : 5, '#d9c6a4', 2.2); const h = holes[hi = (hi + 1) % holes.length]; h.position.copy(e).addScaledVector(n, .006); h.quaternion.setFromUnitVectors(V(0, 0, 1), n); h.visible = true; } }
+    for (let i = 0; i < ends.length; i += 3) { const e = V(ends[i], ends[i + 1], ends[i + 2]), m = trail[ti = (ti + 1) % trail.length], n = face(e), from = q.root.visible ? q.muzzle.clone() : fast || q.muzzle.clone(); if (cpp) { Engine.shot(from, e); if (n) { spray(e.clone().addScaledVector(n, .04), ends.length > 3 ? 2 : 5, '#d9c6a4', 2.2); Engine.hole(e, n); } continue; } m.userData = { a: from, b: e, t: 0, l: from.distanceTo(e) }; m.visible = true; live.includes(m) || live.push(m); if (n) { spray(e.clone().addScaledVector(n, .04), ends.length > 3 ? 2 : 5, '#d9c6a4', 2.2); const h = holes[hi = (hi + 1) % holes.length]; h.position.copy(e).addScaledVector(n, .006); h.quaternion.setFromUnitVectors(V(0, 0, 1), n); h.visible = true; } }
   };
   const fire2 = new T.Sprite(new T.SpriteMaterial({ map: flashMap, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); fire2.visible = false; scene.add(fire2); let bt = 1;
-  const blast = (x, y, z) => { fire2.position.set(x, y + .6, z); fire2.visible = true; bt = 0; const p = V(x, y + .2, z); spray(p, 45, '#5a4c40', 9, 1); spray(p, 30, '#ffb04a', 11, .9); };
+  const blast = (x, y, z) => { if (cpp) Engine.blast(x, y, z); else { fire2.position.set(x, y + .6, z); fire2.visible = true; bt = 0; } const p = V(x, y + .2, z); spray(p, 45, '#5a4c40', 9, 1); spray(p, 30, '#ffb04a', 11, .9); };
   const balls = Array.from({ length: 12 }, () => { const m = new T.Mesh(new T.SphereGeometry(.075, 12, 10), Quality.mat({ color: '#46542f', roughness: .5 })); m.visible = false; scene.add(m); return m; });
 
   /* ---- first person: my own arms and weapon, drawn over the world ---- */
@@ -218,24 +218,35 @@ function createTDMView(world) {
   };
 
   let frames = 0; let W = 1, H = 1; const size = (w, h) => { W = Math.max(1, w); H = Math.max(1, h); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = eyeCam.aspect = W / H; camera.updateProjectionMatrix(); eyeCam.fov = W < H ? 78 : 61; eyeCam.updateProjectionMatrix(); };
-  const dome = scene.children.find(o => o.renderOrder === -1 && o.isMesh); let slow = 0, late = 1 / 60, since = 0, calm = 0, sorry = 0, top = ratio; if (!world) Land.reach = 1;
+  const dome = scene.children.find(o => o.renderOrder === -1 && o.isMesh); let slow = 0, late = 1 / 60, since = 0, calm = 0, sorry = 0, top = ratio, reach = low ? 0 : fast ? .55 : 1; if (!world && !cpp) Land.reach = 1;
+  const bodyOf = f => { let m; f.root.traverse(o => { if (o.isSkinnedMesh) m = o; }); return m; }, glow = 1.7 * Store.get('bright', 100) / 100, spot = V(0, 0, 0);
+  if (cpp) { if (!Engine.dressed) Engine.dress(People.CAST.soldiers.map(p => bodyOf(People.make(p.id, '#ffffff'))), GUN, THIN); Engine.look(reach, !low, glow); }
+  // Everything that moves goes to the engine: posed soldiers with their weapons, grenades, name tags and my own arms.
+  const send = (nades, dt) => {
+    camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); const list = [], names = [], P = camera.projectionMatrix.elements;
+    for (const [id, q] of men) { if (q.root.visible) { q.body ||= bodyOf(q.fig); q.root.updateMatrixWorld(); const g = GUN.indexOf(q.m.gun.geometry), t = THIN.indexOf(q.m.gun.geometry); list.push({ who: q.who, team: q.team, gun: q.m.gun.visible ? t < 0 ? g : 8 + t : 15, x: q.lx, y: q.ly, z: q.lz, flash: q.m.flash.visible ? q.m.flash.scale.x : 0, muzzle: q.muzzle, turn: q.m.flash.material.rotation, mesh: q.body, hand: q.m.gun }); } if (q.tag?.visible) { spot.copy(q.tag.position).project(camera); if (spot.z < 1 && Math.abs(spot.x) < 1.1 && Math.abs(spot.y) < 1.1) names.push({ id, im: q.tag.material.map.image, x: spot.x, y: spot.y, w: q.tag.scale.x * P[0], h: q.tag.scale.y * P[5], far: spot.z }); } }
+    names.sort((a, b) => a.far - b.far).forEach((a, i) => { for (let again = true, k = 0; again && k < 8; k++) { again = false; for (const b of names.slice(0, i)) if (Math.abs(a.x - b.x) < a.w * .62 && Math.abs(a.y - b.y) < a.h * .55) { a.y = b.y + a.h * .56; again = true; } } });   // the nearest name stays in its place, the others move above it
+    let own = null; if (shown1 && my && !shown1.hide) { my.body ||= bodyOf(my.fig); my.root.updateMatrixWorld(); own = { who: my.who, team: 0, gun: shown1.gun, x: 0, y: 0, z: 0, flash: my.flash.visible ? my.flash.scale.x : 0, muzzle: my.flash.position, turn: my.flash.material.rotation, mesh: my.body, hand: my.gun, sun: fsun.position, lit: Math.min(1, fsun.intensity / 3.6), fov: eyeCam.fov }; }
+    const r = Engine.draw(dt, camera, list, nades, names, own); if (r) [renderer.info.render.calls, renderer.info.render.triangles] = r;
+  };
   return {
-    canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, get load() { return { ...renderer.info.render }; }, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
+    canvas: renderer.domElement, camera, scene, size, first, recoil, zone, things, map: world ? -1 : TDM.shown, cpp: !!cpp, get load() { return { ...renderer.info.render }; }, get muzzle1() { return muzzle1.clone(); }, throwing() { if (my) my.toss = 1; }, fire, blast, tag, spray: (x, y, z, n, col) => spray(V(x, y, z), n, col, 3.5), shadows() { renderer.shadowMap.needsUpdate = true; },
     flinch(id) { const q = men.get(id); if (q) { q.ouch = 1; q.side = Math.random() < .5 ? -1 : 1; } }, toss(id) { const q = men.get(id); if (q) { q.toss = 1; q.hot = .9; } },
     muzzle: id => men.get(id)?.muzzle, puff: (x, y, z, head) => spray(V(x, y, z), head ? 14 : 7, head ? '#ffd76a' : '#b8372c', 3),
     // fov is for the shorter side being height, so a tall phone screen still sees enough to the sides
     look(pos, yaw, pitch, fov, roll = 0) { camera.position.set(...pos); camera.rotation.set(pitch, yaw, roll, 'YXZ'); const wide = Math.max(1, Math.min(1.35, 1.15 / Math.max(.4, camera.aspect))); const f = Math.min(95, fov * wide); if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } },
     draw(list, nades, dt) {
-      dome?.position.copy(camera.position); Surfaces.wind.value = performance.now() / 1000; if (!world && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
+      dome?.position.copy(camera.position); if (!cpp) Surfaces.wind.value = performance.now() / 1000; if (!world && !cpp && slow >= 0 && frames++ > 2) Land.focus(camera.position.x, camera.position.z);
       // The picture gets coarser when frames come late, and finer again when they have been on time for a while. If that is not enough, plants and rocks near you get simpler too.
-      const least = low ? .5 : fast ? .65 : phone ? .85 : 1; late += ((Math.min(dt, .1)) - late) * .05; if (++since > 40) { if (late > .0235) { since = 0; calm = 0; if (ratio > least + .02) { top = Math.max(least, ratio * .94); ratio = Math.max(least, ratio * (late > .034 ? .78 : .88)); size(W, H); } else if (!world && Land.reach > .4) Land.reach -= .3; else if (++sorry > 3) Quality.tooSlow(); } else if (late < .0182 && ratio < top - .03) { if (++calm > 420) { calm = 0; since = 0; ratio = Math.min(top, ratio * 1.1); size(W, H); } } else calm = 0; }
+      const least = low ? .5 : fast ? .65 : phone ? .85 : 1; late += ((Math.min(dt, .1)) - late) * .05; if (++since > 40) { if (late > .0235) { since = 0; calm = 0; if (ratio > least + .02) { top = Math.max(least, ratio * .94); ratio = Math.max(least, ratio * (late > .034 ? .78 : .88)); size(W, H); } else if (cpp && reach > .05) Engine.look(reach = Math.max(0, reach - .3), !low, glow); else if (!world && !cpp && Land.reach > .4) Land.reach -= .3; else if (++sorry > 3) Quality.tooSlow(); } else if (late < .0182 && ratio < top - .03) { if (++calm > 420) { calm = 0; since = 0; ratio = Math.min(top, ratio * 1.1); size(W, H); } } else calm = 0; }
       for (const q of men.values()) q.seen = false; for (const s of list) { pose(s, dt); if (s.chute || chutes.size) canopy(s, dt); } if (!list.length) { for (const c of chutes.values()) scene.remove(c.g); chutes.clear(); } for (const [id, q] of men) if (!q.seen) { drop(q); men.delete(id); }
+      if (cpp) return send(nades, dt);
       balls.forEach((b, i) => { const n = nades[i]; b.visible = !!n; if (n) b.position.set(n[1], n[2], n[3]); });
       for (let i = live.length - 1; i >= 0; i--) { const m = live[i], u = m.userData; u.t += dt * 190; if (u.t > u.l) { m.visible = false; live.splice(i, 1); continue; } const len = Math.min(5, u.l - u.t); m.scale.set(1, 1, Math.max(.01, len)); dirv.copy(u.b).sub(u.a).normalize(); m.position.copy(u.a).addScaledVector(dirv, u.t + len / 2); m.quaternion.setFromUnitVectors(V(0, 0, 1), dirv); }
       for (let i = 0; i < N; i++) { const p = pv[i]; if (p.t <= 0) continue; p.t -= dt; p.v.y -= 9 * dt; pp[i * 3] += p.v.x * dt; pp[i * 3 + 1] = p.t <= 0 ? -50 : Math.max(.02, pp[i * 3 + 1] + p.v.y * dt); pp[i * 3 + 2] += p.v.z * dt; } pg.attributes.position.needsUpdate = pg.attributes.color.needsUpdate = true;
       bt += dt; if (bt > .28) fire2.visible = false; else { fire2.scale.setScalar(2 + bt * 22); fire2.material.opacity = 1 - bt / .28; }
       renderer.info.reset(); renderer.render(scene, camera); if (shown1 && !shown1.hide) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, eyeCam); renderer.autoClear = true; }
     },
-    dispose() { renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
+    dispose() { if (cpp) { for (const q of men.values()) drop(q); men.clear(); return; } renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); }
   };
 }
