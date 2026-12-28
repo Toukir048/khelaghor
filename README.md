@@ -54,6 +54,7 @@ Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) 
 - Surfaces in `textures` are baked from [Open 3D Engine](https://github.com/o3de/o3de) reference materials (Apache 2.0 or MIT) and CC0 pictures from Poly Haven and ambientCG; the sky is a CC0 Poly Haven HDRI
 - Characters and running motions: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, reduced in size and recoloured, licence in `models`
 - Bangla voices: computer-made with the Bangla VITS voices by [mobassir94](https://github.com/mobassir94/comprehensive-bangla-tts), Apache 2.0, then acted out with Praat (pitch and timing)
+- Card sounds: [Kenney](https://kenney.nl) Casino Audio, CC0
 - Bullet, crosshair, magazine and gun button pictures: [game-icons.net](https://game-icons.net), CC BY 3.0, turned and resized
 - three.js and PeerJS, MIT, licences in `js/vendor`
 

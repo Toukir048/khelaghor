@@ -42,3 +42,23 @@ const Arena = {
     return a;
   }
 };
+
+// The small menu inside a running game: one line for each setting, Leave and Continue at the bottom. All games use it.
+const GameMenu = (() => {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, btn = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
+  const row = (label, control, cls = '') => el('div', { className: 'gmrow ' + cls }, el('span', { textContent: label }), control);
+  return {
+    // One of a few choices, side by side.
+    pick(label, names, at, set, cls) { const box = el('div', { className: 'gmpick' }); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label); names.forEach((n, i) => { const b = btn(n, () => { set(i); [...box.children].forEach(q => q.setAttribute('aria-pressed', q === b)); }); b.setAttribute('aria-pressed', i === at); box.append(b); }); return row(label, box, cls); },
+    // On or off.
+    flip(label, on, set) { const b = btn('', () => { on = !on; set(on); b.setAttribute('aria-checked', on); }, 'gmflip'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', !!on); b.setAttribute('aria-label', label); return row(label, b); },
+    voices() { return this.flip('Voices', Voices.on, on => { if (Voices.on !== on) Voices.button().click(); }); },
+    act(label, text, run) { const b = btn(text, () => run(b)); return row(label, b); },
+    wide: node => el('div', { className: 'gmrow all' }, node),
+    fill(box, { title = 'Menu', note = '', rows = [], go, back = 'Continue', leave, out = 'Leave' }) {
+      const half = rows.filter(r => !r.classList.contains('all')); if (half.length % 2) half[half.length - 1].classList.add('all');
+      box.classList.add('gm'); box.classList.remove('bag'); box.replaceChildren(el('div', { className: 'gmtop' }, el('strong', { textContent: title }), el('span', { textContent: note })), ...(rows.length ? [el('div', { className: 'gmrows' }, ...rows)] : []), el('div', { className: 'gmend' }, btn(out, leave), btn(back, go, 'main')));
+    },
+    clear: box => box.classList.remove('gm')
+  };
+})();
