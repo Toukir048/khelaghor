@@ -45,7 +45,7 @@ GAMES.push({
       sim = HideSim.create(map, list, seekers); simAt = performance.now(); owed = 0; sent = 0; stopClock?.(); stopClock = Room.clock(beat, 16);
     };
     const start = go => {
-      round = go.no; cast = go.list.map(q => ({ ...q, look: Wardrobe.read(q.look) })); me = online ? room.me : 0; close(); map = HideMaps.build(go.map, go.seed); TDM.world(map.boxes, map.HX, map.HZ); view.scene2.lay(map); buf = []; offset = null; lastEv = 0; mine = null; counted = false; body = null; feed = []; phase = 'play'; panel.hidden = true; api.played(); open3d(); if (online && !room.host) { stopClock?.(); stopClock = Room.clock(beat, 16); }
+      round = go.no; cast = go.list.map(q => ({ ...q, look: Wardrobe.read(q.look) })); me = online ? room.me : 0; close(); map = HideMaps.build(go.map, go.seed); TDM.world(map.boxes, map.HX, map.HZ); view.scene2.lay(map); buf = []; offset = null; lastEv = 0; mine = null; counted = false; body = null; feed = []; phase = 'play'; panel.hidden = true; api.played(); open3d(); view.scene2.warm(); if (online && !room.host) { stopClock?.(); stopClock = Room.clock(beat, 16); }
       const ac = api.audio(); People.warm(ac, sexOf(me), ['tuki', 'come', 'found', 'safe', 'hurt', 'down']);
     };
     const beat = () => {
@@ -114,6 +114,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
         },
         // steady lamps, and a faint glow around me
         mood(at) { for (const l of spots) l.intensity = l.bad ? 5 : 6.5; if (glowL) { glowL.visible = !!at; if (at) glowL.position.set(at.x, at.y + 1.7, at.z); } },
+        warm() { stage3?.warm(scene, k.camera); last9 = [1e9, 0]; },
         lay(m) {
           for (const o of group) { scene.remove(o); o.geometry.dispose(); } group = []; lamps = []; const L = m.look, by = { bits: [], glow: [] }, B = (x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) => by.bits.push(piece(new T.BoxGeometry(w, h, d), c, x, y, z, rx, ry, rz)), G = (x, y, z, w, h, d, c) => by.glow.push(piece(new T.BoxGeometry(w, h, d), c, x, y, z));
           const X = m.HX, Z = m.HZ, built = HideBuild.build(T, m, Quality.low); m0 = m; for (const [x, z, on, warm, k1 = 1] of built.lamps) if (on) lamps.push([x, z, warm, k1]);
@@ -237,7 +238,7 @@ uniform sampler2D grainT;float nz(vec3 p){return texture2D(grainT,p.yz*.0625+p.x
       let danger = 0; if (!hunt && alive && s.ph === 'seek' && body) { const d = Math.min(99, ...list.map(q => Math.hypot(q.x - body.x, q.z - body.z))); danger = Math.max(0, 1 - d / 8); if (danger && T1 - beatAt > 1.15 - danger * .7) { beatAt = T1; thump(.12 + danger * .3); } } ui.hurt.style.opacity = Math.max(0, .75 - (T1 - hurtAt) * 1.2, danger * .45);
       if (mine) {
         const hearts = hunt ? '' : String(alive ? mine[7] : 0); ui.hp.hidden = hunt; if (ui.hp.dataset.v !== hearts) { ui.hp.dataset.v = hearts; ui.hp.innerHTML = [1, 2].map(n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${n <= +hearts ? '#ff4a5c' : '#0009'}" stroke="#fff" stroke-width="1.5" d="M12 21C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.3C21.5 12 19 15.5 12 21z"/></svg>`).join('') + `<span class="hush">${hearts} lives left</span>`; }
-        ui.info.textContent = !alive ? '' : hunt && s.ph === 'hide' ? `The door opens in ${s.left}` : stuck ? 'Frozen!' : hunt ? T1 - wrongAt < 1 ? 'That is just a thing' : '' : ghost ? 'Nobody can see you' : still ? 'Holding still' : '';
+        const info1 = !alive ? '' : hunt && s.ph === 'hide' ? `The door opens in ${s.left}` : stuck ? 'Frozen!' : hunt ? T1 - wrongAt < 1 ? 'That is just a thing' : '' : ghost ? 'Nobody can see you' : still ? 'Holding still' : ''; if (ui.info.dataset.v !== info1) ui.info.textContent = ui.info.dataset.v = info1;
         if (hunt) { const f = shell.querySelector('.pad.fire'); if (f) f.dataset.n = mine[15]; } else { const f = shell.querySelector('.pad.morph'), e = shell.querySelector('.pad.eye'), w = Math.max(0, Math.ceil(XRAY + XWAIT - (T1 - xrayAt))), c = Math.ceil(Math.max(mine[11], turnedAt + HideSim.CHANGE - T1)); f.classList.toggle('wait', c > 0); f.dataset.n = c > 0 ? c : ''; e.classList.toggle('wait', w > 0 && !seeing); e.classList.toggle('ready', seeing); e.dataset.n = w > 0 && !seeing ? w : ''; }
         const [k, ready] = hunt ? ['radar', !mine[12] && !held && s.ph === 'seek'] : ['counter', !mine[12] && s.ph === 'seek' && closeBy()], q = shell.querySelector('.pad.' + k); q.classList.toggle('ready', ready && alive); q.classList.toggle('wait', !!mine[12]); q.dataset.n = mine[12] || '';
       } if (feed.length && T1 - feed[0][0] > 6) { feed.shift(); ui.feed.firstChild?.remove(); } shell.querySelector('.pad.lock')?.classList.toggle('held', still);

@@ -95,7 +95,7 @@ body.locked,body.inplay{overflow:hidden}
 .mid strong{font-size:27px;line-height:1.1;color:var(--mango)}.mid button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#4b3a55;color:#fff;font-weight:700}.mid .main{min-width:180px;background:var(--mango);color:var(--plum);font-size:19px;font-weight:800;text-shadow:none}
 .guns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.guns button[aria-pressed=true]{background:var(--cream);color:var(--plum);text-shadow:none}
 .stick{left:calc(var(--l) + 82px);bottom:calc(var(--b) + 4px);width:118px;height:118px;margin:-59px;border-radius:50%;border:2px solid #ffffff70;background:#10121940}.stick:not([style]){bottom:calc(var(--b) + 80px)}
-.knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#ffffffb0}
+.knob{will-change:transform;position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#ffffffb0}
 .pad{position:absolute;display:grid;place-items:center;width:50px;height:50px;padding:0;border:2px solid #ffffff80;border-radius:50%;background:#10121966;color:#fff;touch-action:none}.pad svg{width:25px;height:25px;pointer-events:none}.pad.on,.pad.held{background:#ffc233d0;color:#14284a}
 .pad.menu{right:var(--r);top:var(--t);width:44px;height:44px;border-radius:12px}
 .pad.fire{right:calc(var(--r) + 58px);bottom:calc(var(--b) + 52px);width:74px;height:74px;background:#c8281ec0}.pad.fire svg{width:36px;height:36px}

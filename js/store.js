@@ -48,14 +48,14 @@ const Quality = {
 
 // How many pictures a second the games draw. Every requestAnimationFrame of the page goes through here, so one choice holds for all games.
 const Frames = (() => {
-  const raw = window.requestAnimationFrame.bind(window), STEPS = [30, 60, 90, 120], phone = window.SquadPhone; let wait = new Map(), id = 0, on = false, last = 0, shown = 0, gap = 1000 / 60, beats = [], late = 0, drawn = 0, extra = 0, calm = 0, patience = 6, seen = 60, n = 0, since = 0, sign = null;
+  const raw = window.requestAnimationFrame.bind(window), STEPS = [30, 60, 90, 120], phone = window.SquadPhone; let wait = new Map(), id = 0, on = false, last = 0, shown = 0, gap = 1000 / 60, beats = [], late = 0, drawn = 0, extra = 0, calm = 0, bad = 0, patience = 3, seen = 60, n = 0, since = 0, sign = null;
   const tick = t => {
     // Every picture stays on the screen for the same number of its beats. 60 on a 90 Hz screen would be one beat, two beats, one beat: that shakes.
     const d = t - last; last = t; if (d > 2 && d < 60) { beats.push(d); if (beats.length > 50) { beats.sort((a, b) => a - b); gap = beats[5]; beats = []; } }
     if (document.body?.classList.contains('ingame')) {
       const base = Math.max(1, Math.floor(1000 / F.pick / gap + .12)), n1 = base + extra, gone = t - shown; if (gone < (n1 - .5) * gap) { raw(tick); return; }
       // a phone that cannot keep up gets a steady slower beat, and another try later
-      if (gone < 400) { drawn++; if (gone > (n1 + .5) * gap) late++; } if (drawn >= 45) { if (late > ((n1 + 1) * gap > 30 ? 26 : 9) && n1 * gap < 30) { extra++; calm = 0; patience = Math.min(60, patience * 2); } else if (late < 2 && extra) { if (++calm > patience) { extra--; calm = 0; } } drawn = late = 0; } shown = t;
+      if (gone < 60) { drawn++; if (gone > (n1 + .5) * gap) late++; } if (drawn >= 45) { bad = late > ((n1 + 1) * gap > 30 ? 26 : 16) ? bad + 1 : 0; if (bad > 3 && n1 * gap < 30) { extra++; bad = calm = 0; patience = Math.min(12, patience + 3); } else if (late < 2 && extra) { if (++calm > patience) { extra--; calm = 0; } } drawn = late = 0; } shown = t;
     }
     const l = [...wait.values()]; wait.clear(); on = false; n++; if (t - since > 1000) { F.now = Math.round(n * 1000 / (t - since)); n = 0; since = t; if (sign?.isConnected) sign.textContent = F.now + ' FPS'; }
     for (const f of l) try { f(t); } catch (e) { setTimeout(() => { throw e; }); }

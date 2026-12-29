@@ -52,12 +52,17 @@ const Stage = (() => {
         const r = m.bumpMap?.repeat, tip = m.userData.tip, glow = m.userData.glow; M.set([b, map, nor >= 0 ? nor : bump, rou, m.color.r, m.color.g, m.color.b, m.opacity, em ? em.r * ei : 0, em ? em.g * ei : 0, em ? em.b * ei : 0, m.roughness ?? 1, m.metalness ?? 0, nor >= 0 ? m.normalScale.x : m.bumpScale ?? 1, r?.x || 1, r?.y || 1, tip?.r || 0, tip?.g || 0, tip?.b || 0, glow?.r || 0, glow?.g || 0, glow?.b || 0, m.polygonOffsetFactor || 0, 0], i * MAT);
       });
       if (still !== casters) { casters = still; again = true; } const H = E.HEAPF32; H.set(items, E._items_in() >> 2); H.set(M, E._mats_in() >> 2); H.set(light, E._light_in() >> 2); const S = E._skins_in() >> 2; skins.slice(0, 16).forEach((s, i) => { s.update(); H.set(s.boneMatrices.subarray(0, 32 * 16), S + i * 512); });
-      const La = E._labels_in() >> 2; names.slice(0, 12).forEach((q, i) => H.set([pic(q.t, true), q.x, q.y, q.w, q.h], La + i * 5)); if (matAt.size !== known) { known = matAt.size; E._ready(n); }
+      const La = E._labels_in() >> 2; names.slice(0, 12).forEach((q, i) => H.set([pic(q.t, true), q.x, q.y, q.w, q.h], La + i * 5)); if (matAt.size > known) { known = matAt.size; E._ready(n); }
       const c = camera, u = scene.userData.eye || c.position, r = E._frame(dt, c.position.x, c.position.y, c.position.z, c.rotation.y, c.rotation.x, c.rotation.z, c.fov * Math.PI / 180, c.far, n, Math.min(16, skins.length), Math.min(12, names.length), again ? 1 : 0, u.x, u.z), h = E.HEAPU8, int = o => h[r + o] | h[r + o + 1] << 8 | h[r + o + 2] << 16; info.render.calls = int(0); info.render.triangles = int(4);
+    };
+    // everything goes to the graphics chip while the game loads: a picture or a shape sent in the middle of a run stops the game for a moment
+    const warm = (scene, camera, at = [[0, 0]]) => {
+      if (!E || gone || over) return; const was = [], P = camera.position.clone(), R = camera.rotation.clone(), fov = camera.fov; scene.traverse(o => { if (!o.visible && (o.isMesh || o.isGroup)) { was.push(o); o.visible = true; } });
+      try { camera.fov = 100; camera.updateProjectionMatrix(); for (const [x, z] of at) for (let i = 0; i < 4; i++) { camera.position.set(x, 1.5, z); camera.rotation.set(0, i * Math.PI / 2, 0); render(scene, camera, .001); } } finally { for (const o of was) o.visible = false; camera.position.copy(P); camera.rotation.copy(R); camera.fov = fov; camera.updateProjectionMatrix(); casters = null; }
     };
     await boot(); let ratio = 1;
     const renderer = {
-      domElement: canvas, shadowMap: {}, info, toneMappingExposure: 1, grain: null, lamps, render, spray: (p, n, c, power, up = 1) => E?._spray(p.x, p.y, p.z, n, c.r, c.g, c.b, power, up, .035),
+      domElement: canvas, shadowMap: {}, info, toneMappingExposure: 1, grain: null, lamps, render, warm, spray: (p, n, c, power, up = 1) => E?._spray(p.x, p.y, p.z, n, c.r, c.g, c.b, power, up, .035),
       setPixelRatio(k) { ratio = k; }, setSize(w, h) { canvas.width = Math.max(1, Math.round(w * ratio)); canvas.height = Math.max(1, Math.round(h * ratio)); E?._screen(canvas.width, canvas.height); }, clearDepth() {}, dispose() { over = true; E = null; gl.getExtension('WEBGL_lose_context')?.loseContext(); }, forceContextLoss() {}
     };
     return renderer;
