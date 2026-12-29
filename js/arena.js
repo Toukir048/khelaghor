@@ -51,6 +51,8 @@ const GameMenu = (() => {
     // One of a few choices, side by side.
     pick(label, names, at, set, cls) { const box = el('div', { className: 'gmpick' }); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label); names.forEach((n, i) => { const b = btn(n, () => { set(i); [...box.children].forEach(q => q.setAttribute('aria-pressed', q === b)); }); b.setAttribute('aria-pressed', i === at); box.append(b); }); return row(label, box, cls); },
     // On or off.
+    // a slider with its value beside it
+    slide(label, value, min, max, step, set) { const i = el('input', { type: 'range', min, max, step, value }), o = el('output'), show = () => { o.textContent = i.value + '%'; i.style.setProperty('--v', (i.value - min) / (max - min) * 100 + '%'); }; i.setAttribute('aria-label', label); i.oninput = () => { show(); set(+i.value); }; show(); return row(label, el('div', { className: 'gmslide' }, i, o), 'all'); },
     flip(label, on, set) { const b = btn('', () => { on = !on; set(on); b.setAttribute('aria-checked', on); }, 'gmflip'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', !!on); b.setAttribute('aria-label', label); return row(label, b); },
     voices() { return this.flip('Voices', Voices.on, on => { if (Voices.on !== on) Voices.button().click(); }); },
     // sharpness and pictures a second, in the middle of a match
