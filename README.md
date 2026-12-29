@@ -57,6 +57,7 @@ Block pictures in `textures/cubes_*.webp` are baked from CC0 photos (ambientCG) 
 - Bangla voices: computer-made with the Bangla VITS voices by [mobassir94](https://github.com/mobassir94/comprehensive-bangla-tts), Apache 2.0, then acted out with Praat (pitch and timing)
 - Card sounds: [Kenney](https://kenney.nl) Casino Audio, CC0
 - Bullet, crosshair, magazine and gun button pictures: [game-icons.net](https://game-icons.net), CC BY 3.0, turned and resized
+- Cars of Highway Rush: [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280, [CNG](https://sketchfab.com/3d-models/cng-011baf8efab94b37988e16756951a2b1) by asrafullislamsiam, motorcycles from [asia-3d-assets](https://github.com/PandhuWibowo/asia-3d-assets) by PandhuWibowo, all CC BY 4.0, changed. Details in `models/cars/CREDITS.txt` and `models/folk/CREDITS.txt`
 - three.js and PeerJS, MIT, licences in `js/vendor`
 
 Made by Toukir

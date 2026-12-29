@@ -1,0 +1,13 @@
+Vehicles of Highway Rush
+
+- Cars (cars.bin, *_c.webp, *_m.webp, w0-w7, optics): "Generic passenger car pack" by Comrade1280, CC BY 4.0
+  https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+  Changed: fewer triangles, smaller pictures, new paint and number plates.
+- CNG auto-rickshaw: "CNG" by asrafullislamsiam, CC BY 4.0
+  https://sketchfab.com/3d-models/cng-011baf8efab94b37988e16756951a2b1
+  Changed: fewer triangles, smaller pictures.
+- Motorcycles (bikes.bin): "Underbone motorcycle" and "Maxi scooter sport" from asia-3d-assets by PandhuWibowo, CC BY 4.0
+  https://github.com/PandhuWibowo/asia-3d-assets
+  Changed: fewer triangles, new colours, lettering removed.
+- Bus, truck and rickshaw: shapes made for SquadPlay, pictures from reference sheets by the owner of SquadPlay.
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

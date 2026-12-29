@@ -9,7 +9,7 @@ const CATALOG = (() => {
     { id: 'ludo', name: 'Ludo', art: 'p-ludo.webp', files: ['people', 'ludo-rules', 'ludo-view', 'dice', 'ludo'], score: won('ludo.stats') },
     { id: 'chess', name: 'Chess', art: 'c-chess.webp', files: ['chess-rules', 'chess-view', 'chess'], score: won('chess.stats') },
     { id: 'lastcard', name: 'Last Card', art: 'p-lastcard.webp', files: ['people', 'lastcard-rules', 'lastcard-view', 'lastcard'], score: won('lastcard.stats') },
-    { id: 'car', name: 'Highway Rush', art: 'i-car.webp', files: ['squad', 'car-kit', 'car-city', 'car-land', 'car-scene', 'car-drive', 'car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
+    { id: 'car', name: 'Highway Rush', art: 'i-car.webp', files: ['squad', 'car-kit', 'car-real', 'car-folk', 'car-city', 'car-land', 'car-scene', 'car-drive', 'car'], score: () => `Best ${(Store.get('car.best', 0) / 1000).toFixed(1)} km` },
     { id: 'snake', name: 'Mango Snake', art: 'i-snake.webp', files: ['snake'], score: best('snake.best') },
     { id: 'g2048', name: '2048', art: 'i-g2048.webp', files: ['2048'], score: best('2048.best') },
     { id: 'memory', name: 'Memory Match', art: 'i-memory.webp', files: ['memory'], score: () => { const b = Store.get('memory.best.16', null); return b ? `Best ${b} moves` : 'Not played yet'; } },

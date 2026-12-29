@@ -1,0 +1,3 @@
+People of Highway Rush: Microsoft Rocketbox avatars and motions, MIT (LICENSE-Rocketbox.txt)
+https://github.com/microsoft/Microsoft-Rocketbox
+Changed: fewer triangles, heads exchanged, clothes recoloured, bags, scarves, hair and a lungi added.
