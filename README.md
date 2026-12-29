@@ -2,7 +2,7 @@
 
 Thirteen browser games in plain HTML, CSS and JavaScript. No build step.
 
-- Highway Rush, a 3D car game with coins and a garage
+- Highway Rush, a 3D driving game on the real roads of Bangladesh: 64 districts, 24 missions with stars, automatic or manual gears, eight cars, traffic signals, police cases, indicators and a looking glass. Roads, rivers and places come from OpenStreetMap (© OpenStreetMap contributors, ODbL) through `tools/bd/build.py` into `map/bd.json`; surfaces are painted by `tools/street/surfaces.py`. Cars, buses and streets are built in code (`js/car-kit.js`, `js/car-city.js`, `js/car-scene.js`)
 - Block Island, a big 3D island world of blocks to dig, build and fly over, with farm animals, birds, fish and command blocks; a survival mode with ghosts at night; three missions where a monster comes after some time to build; and rooms for up to 4 friends to build together
 - Fire Circle, a 3D team battle in first or third person with sliding, three maps (container yard, old town, green village), five weapons and grenades and a button layout you can arrange: 2 to 4 players online with room codes, or bots. The picture is drawn by a C++ engine (`engine/`, WebAssembly and WebGL 2)
 - Hide and Seek, a 3D hide and seek for 2 to 6 players online: hiders change into things every two seconds, seekers wait behind a locked door, then use radar and punches; in the last 30 seconds they see every hider. Three large indoor maps (hospital, school, hotel) with 17 rooms and about 300 things each, far noises and a pale figure in the corridor. The picture is drawn by a second C++ engine (`engine/stage.cpp`, WebAssembly and WebGL 2); three.js takes over where that is missing.
