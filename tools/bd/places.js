@@ -1,0 +1,11 @@
+// real places, step 2: each is tied to the road it stands at. node places.js <step1.json> <map/places.json>
+const fs=require('fs'),D0=__dirname+'/../../',R=f=>fs.readFileSync(D0+'js/'+f,'utf8');global.fetch=async f=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(D0+f.split('?')[0],'utf8'))});
+const L=new Function(R('car-kit.js')+R('car-city.js')+R('car-land.js')+';return CarLand')();
+(async()=>{await L.load();const D=L.data,P=JSON.parse(fs.readFileSync(process.argv[2])),out=[],names=[],ix=new Map(),nm=n=>{if(!ix.has(n)){ix.set(n,names.length);names.push(n)}return ix.get(n)},cnt={},tie=(x,z,r,ok=()=>1)=>{let b=null,m=1e9;for(const e of L.around(x,z,r+20)){if(e.bridge||!ok(e))continue;const q=L.onEdge(e,x,z);if(!q||q.d>e.HW+r)continue;const c=Math.max(0,q.d-e.HW)+(q.d<e.HW?4:0);if(c<m){m=c;b=q}}return b};
+const FAR={p:70,r:140,b:90,e:70,t:90,h:120,a:400,q:45,o:50};for(const[x,z,k,n]of P){const q=tie(x,z,FAR[k]||32,k==='p'?e=>e.k<6:undefined);if(!q)continue;out.push([q.e.i,Math.round(q.s),Math.sign(q.o||1)*Math.max(1,Math.round(q.d-q.e.HW)),k,nm(n)]);cnt[k]=(cnt[k]||0)+1}
+// where the open lists know no pump, one stands every few kilometres of a main road, with a plain sign
+const have=out.filter(o=>o[3]==='p').map(o=>L.at(D.edges[o[0]],o[1])),rnd=CarRng(5);function CarRng(s){return()=>{s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0;return((s^s>>>13)>>>0)/4294967296}}
+const put=(e,s,g)=>{const p=L.at(e,s);if(have.some(h=>Math.hypot(h.x-p.x,h.z-p.z)<5200))return false;for(const o of L.around(p.x,p.z,60)){if(o===e)continue;const q=L.onEdge(o,p.x+p.fz*g*(e.HW+16),p.z-p.fx*g*(e.HW+16));if(q&&q.d<o.HW+20)return false}have.push(p);out.push([e.i,Math.round(s),g*2,'P',nm('ফিলিং স্টেশন')]);cnt.P=(cnt.P||0)+1;return true};
+for(const d of D.districts){const l=[...L.around(d.x,d.z,2600)].filter(e=>e.k<5&&!e.bridge&&e.L>160).sort((a,b)=>a.k-b.k||b.L-a.L);for(const e of l){L.line(e);if(put(e,e.L*.5,1)||put(e,e.L*.4,-1))break}}
+for(const e of D.edges){if(e.k>3||e.bridge||e.L<300)continue;L.line(e);for(let s=120+rnd()*180;s<e.L-120;s+=260)if(put(e,s,rnd()<.5?1:-1))s+=5000}
+out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);fs.writeFileSync(process.argv[3],JSON.stringify({v:1,names,at:out}));console.log(out.length,names.length,JSON.stringify(cnt),fs.statSync(process.argv[3]).size)})()

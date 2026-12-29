@@ -18,6 +18,7 @@ import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.DownloadListener;
+import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -45,6 +46,7 @@ import java.util.regex.Pattern;
 
 /** Shows the SquadPlay site full screen. Pictures, models and sounds come from the app itself; with no internet, everything does. */
 public class Main extends Activity {
+  private TextToSpeech speech; private volatile boolean speechReady;
   static final String HOST = "toukir048.github.io", ROOT = "/squadplay/", HOME = "https://" + HOST + ROOT;
   static final int FILE = 1, MIC = 2;
   WebView web;
@@ -79,6 +81,7 @@ public class Main extends Activity {
     s.setAllowContentAccess(true);
     s.setTextZoom(100);
     web.addJavascriptInterface(new Phone(), "SquadPhone");
+    try { speech = new TextToSpeech(getApplicationContext(), new TextToSpeech.OnInitListener() { @Override public void onInit(int s) { speechReady = s == TextToSpeech.SUCCESS; } }); } catch (Exception e) { speech = null; }
     web.setWebViewClient(new Pages());
     web.setWebChromeClient(new Chrome());
     web.setDownloadListener(new DownloadListener() {
@@ -203,6 +206,10 @@ public class Main extends Activity {
     @JavascriptInterface public void frames(final int fps) { runOnUiThread(new Runnable() { @Override public void run() { Main.this.frames(fps); } }); }
     @JavascriptInterface public void update() { runOnUiThread(new Runnable() { @Override public void run() { Updater.go(Main.this); } }); }
     @JavascriptInterface public String login() { synchronized (Main.this) { String t = login; login = ""; return t; } }
+    /** The phone's own voice, for the directions of the driving game. */
+    @JavascriptInterface public boolean speaks(String lang) { try { return speech != null && speechReady && speech.isLanguageAvailable(new Locale(lang)) >= 0; } catch (Exception e) { return false; } }
+    @JavascriptInterface public void speak(String text, String lang) { try { if (speech == null || !speechReady || text == null || text.length() > 300) return; speech.setLanguage("bn".equals(lang) ? new Locale("bn", "BD") : Locale.US); speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "way"); } catch (Exception e) { /* no voice on this phone */ } }
+    @JavascriptInterface public void hush() { try { if (speech != null) speech.stop(); } catch (Exception e) { /* nothing to stop */ } }
     /** Where this copy came from: play or site. */
     @JavascriptInterface public String store() { return Updater.STORE; }
   }
@@ -298,8 +305,8 @@ public class Main extends Activity {
 
   @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) full(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); full(); }
-  @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onDestroy() { if (live == this) live = null; web.destroy(); super.onDestroy(); }
+  @Override protected void onPause() { if (speech != null) speech.stop(); web.onPause(); super.onPause(); }
+  @Override protected void onDestroy() { if (live == this) live = null; if (speech != null) speech.shutdown(); web.destroy(); super.onDestroy(); }
 
   /** Back opens the menu of a running match or returns to the list of games; twice on the list leaves the app. */
   @Override public void onBackPressed() {
